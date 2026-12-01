@@ -2,15 +2,79 @@
  * Family Lines — published unlock gate.
  * Decrypts js/data.enc.json with the shared family password, then loads the page app.
  * Local browsing does not use this file (it loads plaintext js/data.js instead).
+ *
+ * Soft browser lockout (option #3): after several wrong tries the form is paused
+ * with an escalating wait. This only slows the on-page form — it is not a server ban.
  */
 (function () {
   "use strict";
 
   const PAYLOAD_URL = "js/data.enc.json";
   const SESSION_KEY = "whanau_aes_key_v1";
+  const LOCK_KEY = "whanau_gate_lock_v1";
   const ITERATIONS = 250000;
+  const MAX_ATTEMPTS = 5;
+  const LOCK_MS_STEPS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000];
 
   const nextScript = document.currentScript && document.currentScript.getAttribute("data-next");
+
+  function defaultLockState() {
+    return { fails: 0, lockLevel: 0, lockUntil: 0 };
+  }
+
+  function readLockState() {
+    try {
+      const raw = sessionStorage.getItem(LOCK_KEY);
+      if (!raw) return defaultLockState();
+      const parsed = JSON.parse(raw);
+      return {
+        fails: Math.max(0, Number(parsed.fails) || 0),
+        lockLevel: Math.max(0, Number(parsed.lockLevel) || 0),
+        lockUntil: Math.max(0, Number(parsed.lockUntil) || 0),
+      };
+    } catch (_) {
+      return defaultLockState();
+    }
+  }
+
+  function writeLockState(state) {
+    try {
+      sessionStorage.setItem(LOCK_KEY, JSON.stringify(state));
+    } catch (_) {
+      /* private mode */
+    }
+  }
+
+  function clearLockState() {
+    try {
+      sessionStorage.removeItem(LOCK_KEY);
+    } catch (_) {}
+  }
+
+  function lockRemainingMs(state) {
+    return Math.max(0, (state.lockUntil || 0) - Date.now());
+  }
+
+  function formatWait(ms) {
+    const sec = Math.ceil(ms / 1000);
+    if (sec < 60) return sec + "s";
+    const min = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return rem ? min + "m " + rem + "s" : min + "m";
+  }
+
+  function registerFailedAttempt() {
+    const state = readLockState();
+    state.fails += 1;
+    if (state.fails >= MAX_ATTEMPTS) {
+      const idx = Math.min(state.lockLevel, LOCK_MS_STEPS.length - 1);
+      state.lockUntil = Date.now() + LOCK_MS_STEPS[idx];
+      state.lockLevel = Math.min(state.lockLevel + 1, LOCK_MS_STEPS.length - 1);
+      state.fails = 0;
+    }
+    writeLockState(state);
+    return state;
+  }
 
   function showGate(message) {
     if (document.getElementById("whanau-gate")) return;
@@ -25,9 +89,10 @@
       #whanau-gate label{display:block;font-size:.8rem;margin-bottom:.3rem;color:#6a5a48}
       #whanau-gate input{width:100%;box-sizing:border-box;padding:.55rem .6rem;border:1px solid #cbb89a;
         background:#fff;font-size:1rem;margin-bottom:.75rem}
+      #whanau-gate input:disabled,#whanau-gate button:disabled{opacity:.55;cursor:not-allowed}
       #whanau-gate button{width:100%;padding:.6rem .75rem;border:0;background:#6b3f24;color:#fffaf3;
         font-size:.95rem;cursor:pointer}
-      #whanau-gate button:hover{background:#56321c}
+      #whanau-gate button:hover:not(:disabled){background:#56321c}
       #whanau-gate .err{color:#8a2f2f;font-size:.85rem;min-height:1.2em;margin:.35rem 0 .5rem}
     `;
     document.head.appendChild(style);
@@ -40,19 +105,88 @@
         <label for="whanau-pass">Password</label>
         <input id="whanau-pass" type="password" name="password" required autofocus />
         <div class="err" id="whanau-err">${message ? escapeHtml(message) : ""}</div>
-        <button type="submit">Unlock</button>
+        <button type="submit" id="whanau-submit">Unlock</button>
       </form>`;
     document.body.appendChild(gate);
-    gate.querySelector("form").addEventListener("submit", async (e) => {
+
+    const form = gate.querySelector("form");
+    const passInput = gate.querySelector("#whanau-pass");
+    const err = gate.querySelector("#whanau-err");
+    const submitBtn = gate.querySelector("#whanau-submit");
+    let lockTimer = null;
+    let busy = false;
+
+    function setControlsEnabled(enabled) {
+      passInput.disabled = !enabled;
+      submitBtn.disabled = !enabled;
+    }
+
+    function applyLockUi() {
+      const state = readLockState();
+      const remain = lockRemainingMs(state);
+      if (remain > 0) {
+        setControlsEnabled(false);
+        err.textContent =
+          "Too many incorrect attempts. Try again in " + formatWait(remain) + ".";
+        if (lockTimer) clearInterval(lockTimer);
+        lockTimer = setInterval(() => {
+          const left = lockRemainingMs(readLockState());
+          if (left <= 0) {
+            clearInterval(lockTimer);
+            lockTimer = null;
+            if (!busy) {
+              setControlsEnabled(true);
+              err.textContent = "You can try again now.";
+              passInput.focus();
+            }
+            return;
+          }
+          err.textContent =
+            "Too many incorrect attempts. Try again in " + formatWait(left) + ".";
+        }, 250);
+        return true;
+      }
+      if (!busy) setControlsEnabled(true);
+      return false;
+    }
+
+    applyLockUi();
+
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const pass = gate.querySelector("#whanau-pass").value;
-      const err = gate.querySelector("#whanau-err");
+      if (busy) return;
+      if (applyLockUi()) return;
+
+      const pass = passInput.value;
       err.textContent = "";
+      busy = true;
+      setControlsEnabled(false);
+      submitBtn.textContent = "Checking…";
       try {
         await unlockWithPassword(pass);
+        clearLockState();
       } catch (ex) {
-        err.textContent = "Incorrect password, or data could not be unlocked.";
+        const state = registerFailedAttempt();
+        const remain = lockRemainingMs(state);
+        if (remain > 0) {
+          applyLockUi();
+        } else {
+          const left = Math.max(0, MAX_ATTEMPTS - state.fails);
+          err.textContent =
+            left > 0
+              ? "Incorrect password. " + left + " attempt" + (left === 1 ? "" : "s") + " left before a short lockout."
+              : "Incorrect password, or data could not be unlocked.";
+          setControlsEnabled(true);
+          passInput.focus();
+          passInput.select();
+        }
         console.warn(ex);
+      } finally {
+        busy = false;
+        submitBtn.textContent = "Unlock";
+        if (lockRemainingMs(readLockState()) <= 0 && document.getElementById("whanau-gate")) {
+          setControlsEnabled(true);
+        }
       }
     });
   }
