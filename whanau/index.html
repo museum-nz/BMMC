@@ -12,7 +12,8 @@
 </head>
 <body data-page="index">
   <div id="app"></div>
+  <!-- Local offline: data.js sets GEN_DATA. Online: omit data.js; unlock.js decrypts data.enc.json. -->
   <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/unlock.js" data-next="js/app.js"></script>
 </body>
 </html>
