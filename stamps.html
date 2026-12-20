@@ -893,6 +893,18 @@
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     }
 
+    /** Allow only http(s), relative media, or placeholder — blocks javascript:/data: abuse in src/href. */
+    function safeMediaUrl(url, fallback) {
+      const fb = fallback == null ? 'placeholder.png' : fallback;
+      if (url == null || url === '') return fb;
+      const raw = String(url).trim();
+      if (!raw || /^javascript:/i.test(raw) || /^vbscript:/i.test(raw)) return fb;
+      if (raw.startsWith('data:image/')) return raw;
+      if (raw.startsWith('./') || raw.startsWith('/') || raw.startsWith('media/') || raw.startsWith('../')) return raw;
+      if (/^https?:\/\//i.test(raw)) return raw;
+      return fb;
+    }
+
     function isValidImageUrl(url) {
       if (!url) return false;
       const clean = url.trim().toLowerCase().split('?')[0].split('#')[0];
@@ -1802,17 +1814,23 @@
         const card = document.createElement('article');
         card.className = "bg-white/90 dark:bg-slate-900/90 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col overflow-hidden group";
         
+        const safeImg = escapeHTML(safeMediaUrl(s.Image_URL, 'placeholder.png'));
+        const safeTitle = escapeHTML(s.Title);
+        const safeYear = escapeHTML(s.Year || 'NZ');
+        const safeDenom = escapeHTML(s.Denomination || '');
+        const safeBaseId = escapeHTML(s.baseId || '');
+        const safeGroupId = escapeHTML(s.groupId || '');
         card.innerHTML = `
-          <div class="relative bg-slate-100 dark:bg-slate-950 p-2.5 flex items-center justify-center min-h-[160px] border-b border-slate-100 dark:border-slate-800 cursor-pointer overflow-hidden" onclick="openEnlargeModal('${s.Image_URL || 'placeholder.png'}', '${s.Title.replace(/'/g, "\\'")}', ${itemIdx})">
+          <div class="relative bg-slate-100 dark:bg-slate-950 p-2.5 flex items-center justify-center min-h-[160px] border-b border-slate-100 dark:border-slate-800 cursor-pointer overflow-hidden" data-enlarge-idx="${itemIdx}">
             
-            <span class="absolute top-2 left-2.5 z-10 bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow">${s.Year || 'NZ'}</span>
-            ${s.Denomination ? `<span class="absolute top-2 right-2.5 z-10 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow">${s.Denomination}</span>` : ''}
+            <span class="absolute top-2 left-2.5 z-10 bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow">${safeYear}</span>
+            ${safeDenom ? `<span class="absolute top-2 right-2.5 z-10 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow">${safeDenom}</span>` : ''}
             
-            <img src="${s.Image_URL || 'placeholder.png'}" loading="lazy" alt="${s.Title}" class="relative z-0 max-h-32 object-contain rounded drop-shadow hover:scale-105 transition duration-200" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📮</text></svg>'"/>
+            <img src="${safeImg}" loading="lazy" alt="${safeTitle}" class="relative z-0 max-h-32 object-contain rounded drop-shadow hover:scale-105 transition duration-200" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📮</text></svg>'"/>
             
             ${s.varietyCount > 1 ? `
               <span class="absolute bottom-2 right-2.5 z-10 bg-indigo-600/90 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow text-right">
-                ${s.varietyCount} Varieties
+                ${Number(s.varietyCount) || 0} Varieties
               </span>
             ` : ''}
           </div>
@@ -1821,9 +1839,9 @@
             <div>
               <div class="flex items-center justify-between text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-0.5">
                 <span class="truncate">📍 ${escapeHTML(s.Location)}</span>
-                <span class="font-mono text-slate-400 font-bold ml-1">${s.baseId || ''}</span>
+                <span class="font-mono text-slate-400 font-bold ml-1">${safeBaseId}</span>
               </div>
-              <h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white leading-tight cursor-pointer hover:text-emerald-600 transition line-clamp-2" onclick="openModalByIndex(${itemIdx})">${s.Title}</h3>
+              <h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white leading-tight cursor-pointer hover:text-emerald-600 transition line-clamp-2" data-modal-idx="${itemIdx}">${safeTitle}</h3>
             </div>
 
             <div class="border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/70 dark:bg-slate-950/50">
@@ -1840,6 +1858,7 @@
                     ${s.varieties.map(v => {
                       const isMuh = isVarietySaved(v.internalId, 'muh');
                       const isFu = isVarietySaved(v.internalId, 'fu');
+                      const safeVid = escapeHTML(v.internalId);
                       return `
                         <tr class="hover:bg-white dark:hover:bg-slate-800/60 transition">
                           <td class="px-2 py-1 max-w-[130px] truncate" title="${escapeHTML(v.ID)}: ${escapeHTML(v.Subject)}">
@@ -1847,12 +1866,12 @@
                             <span class="text-slate-800 dark:text-slate-200 text-[10px] font-medium">${escapeHTML(v.Subject)}</span>
                           </td>
                           <td class="px-2 py-1 text-right whitespace-nowrap">
-                            <button onclick="toggleVarietySaved('${v.internalId}', 'muh', event)" title="Save Mint Unhinged for Valuation" class="text-[10px] font-black px-1.5 py-0.5 rounded-md transition cursor-pointer ${isMuh ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-100 dark:hover:bg-emerald-950'}">
+                            <button data-var-id="${safeVid}" data-var-kind="muh" title="Save Mint Unhinged for Valuation" class="js-toggle-variety text-[10px] font-black px-1.5 py-0.5 rounded-md transition cursor-pointer ${isMuh ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-100 dark:hover:bg-emerald-950'}">
                               ${isMuh ? '✓ ' : ''}${escapeHTML(v.Mint_Unhinged_Price)}
                             </button>
                           </td>
                           <td class="px-2 py-1 text-right whitespace-nowrap">
-                            <button onclick="toggleVarietySaved('${v.internalId}', 'fu', event)" title="Save Fine Used for Valuation" class="text-[10px] font-black px-1.5 py-0.5 rounded-md transition cursor-pointer ${isFu ? 'bg-purple-600 text-white font-bold' : 'text-emerald-600 dark:text-emerald-400 hover:bg-purple-100 dark:hover:bg-purple-950'}">
+                            <button data-var-id="${safeVid}" data-var-kind="fu" title="Save Fine Used for Valuation" class="js-toggle-variety text-[10px] font-black px-1.5 py-0.5 rounded-md transition cursor-pointer ${isFu ? 'bg-purple-600 text-white font-bold' : 'text-emerald-600 dark:text-emerald-400 hover:bg-purple-100 dark:hover:bg-purple-950'}">
                               ${isFu ? '✓ ' : ''}${escapeHTML(v.Fine_Used_Price)}
                             </button>
                           </td>
@@ -1865,16 +1884,30 @@
             </div>
 
             <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800 text-xs">
-              <button onclick="openModalByIndex(${itemIdx})" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer text-xs flex items-center gap-0.5">
-                <span>Details (${s.varietyCount})</span> <span>→</span>
+              <button data-modal-idx="${itemIdx}" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer text-xs flex items-center gap-0.5">
+                <span>Details (${Number(s.varietyCount) || 0})</span> <span>→</span>
               </button>
               <div class="flex items-center gap-2">
-                <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location)}&year=${s.Year}" title="View Location on Map" class="text-sm hover:scale-110 transition">🗺️</a>
-                <button onclick="toggleWholeGroupSaved('${s.groupId}', event)" title="Select/Deselect All in Issue for Valuation" class="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer text-base">${isGrpSaved ? '💎' : '🤍'}</button>
+                <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location || '')}&year=${encodeURIComponent(s.Year || '')}" title="View Location on Map" class="text-sm hover:scale-110 transition">🗺️</a>
+                <button data-group-id="${safeGroupId}" title="Select/Deselect All in Issue for Valuation" class="js-toggle-group p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer text-base">${isGrpSaved ? '💎' : '🤍'}</button>
               </div>
             </div>
           </div>
         `;
+        const enlargeEl = card.querySelector('[data-enlarge-idx]');
+        if (enlargeEl) {
+          enlargeEl.addEventListener('click', () => openEnlargeModal(s.Image_URL || 'placeholder.png', s.Title, itemIdx));
+        }
+        card.querySelectorAll('[data-modal-idx]').forEach((el) => {
+          el.addEventListener('click', () => openModalByIndex(itemIdx));
+        });
+        card.querySelectorAll('.js-toggle-variety').forEach((btn) => {
+          btn.addEventListener('click', (event) => toggleVarietySaved(btn.getAttribute('data-var-id'), btn.getAttribute('data-var-kind'), event));
+        });
+        const groupBtn = card.querySelector('.js-toggle-group');
+        if (groupBtn) {
+          groupBtn.addEventListener('click', (event) => toggleWholeGroupSaved(s.groupId, event));
+        }
         frag.appendChild(card);
       });
       grid.appendChild(frag);
@@ -1982,26 +2015,28 @@
 
       const seriesDesc = (s.Details || s.Description || '').trim();
 
+      const modalSafeImg = escapeHTML(safeMediaUrl(s.Image_URL, 'placeholder.png'));
+      const modalSafeTitle = escapeHTML(s.Title);
       document.getElementById('modalContent').innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           <div class="lg:col-span-5 bg-slate-100 dark:bg-slate-950 p-4 rounded-3xl flex flex-col items-center justify-center min-h-[260px] border border-slate-200 dark:border-slate-800 relative">
-            <img src="${s.Image_URL || 'placeholder.png'}" alt="${s.Title}" class="max-h-64 object-contain rounded-2xl drop-shadow-2xl cursor-zoom-in" onclick="openEnlargeModal('${s.Image_URL}', '${s.Title.replace(/'/g, "\\'")}', ${idx})"/>
+            <img id="modalStampImg" src="${modalSafeImg}" alt="${modalSafeTitle}" class="max-h-64 object-contain rounded-2xl drop-shadow-2xl cursor-zoom-in"/>
             <div class="flex items-center gap-2 mt-3">
-              <button onclick="openEnlargeModal('${s.Image_URL}', '${s.Title.replace(/'/g, "\\'")}', ${idx})" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer">🔍 Click to Enlarge High-Res ↗</button>
+              <button type="button" id="modalEnlargeBtn" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer">🔍 Click to Enlarge High-Res ↗</button>
             </div>
           </div>
 
           <div class="lg:col-span-7 space-y-3.5">
             <div>
               <div class="flex items-center gap-2 mb-1 flex-wrap">
-                <span class="inline-block bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-xs font-black px-2.5 py-1 rounded-full uppercase tracking-wider">${s.Era}</span>
-                <span class="inline-block bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 text-xs font-black px-2.5 py-1 rounded-full uppercase tracking-wider">${s.Format_Type}</span>
-                <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location)}&year=${s.Year}" class="inline-flex items-center gap-1 bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-xs font-black px-2.5 py-1 rounded-full hover:underline">
+                <span class="inline-block bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-xs font-black px-2.5 py-1 rounded-full uppercase tracking-wider">${escapeHTML(s.Era)}</span>
+                <span class="inline-block bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 text-xs font-black px-2.5 py-1 rounded-full uppercase tracking-wider">${escapeHTML(s.Format_Type)}</span>
+                <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location || '')}&year=${encodeURIComponent(s.Year || '')}" class="inline-flex items-center gap-1 bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-xs font-black px-2.5 py-1 rounded-full hover:underline">
                   <span>📍 ${escapeHTML(s.Location)}</span> <span>🗺️</span>
                 </a>
               </div>
-              <h2 id="detailModalTitle" class="text-xl font-black text-slate-900 dark:text-white leading-tight">${s.Title}</h2>
+              <h2 id="detailModalTitle" class="text-xl font-black text-slate-900 dark:text-white leading-tight">${modalSafeTitle}</h2>
             </div>
 
             ${seriesDesc ? `
@@ -2017,10 +2052,10 @@
             ` : ''}
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-medium bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Year</span><span class="font-black text-slate-900 dark:text-white">${s.Year || 'Unknown'}</span></div>
-              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Denomination</span><span class="font-black text-amber-600 dark:text-amber-400">${s.Denomination || '—'}</span></div>
-              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Base ID</span><span class="font-mono font-bold text-slate-700 dark:text-slate-300">${s.baseId}</span></div>
-              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Categories</span><span class="font-bold text-slate-700 dark:text-slate-300 truncate block">${(s.Categories || '').replace(/\|/g, ', ')}</span></div>
+              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Year</span><span class="font-black text-slate-900 dark:text-white">${escapeHTML(s.Year || 'Unknown')}</span></div>
+              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Denomination</span><span class="font-black text-amber-600 dark:text-amber-400">${escapeHTML(s.Denomination || '—')}</span></div>
+              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Base ID</span><span class="font-mono font-bold text-slate-700 dark:text-slate-300">${escapeHTML(s.baseId)}</span></div>
+              <div><span class="text-slate-400 font-bold block text-[10px] uppercase">Categories</span><span class="font-bold text-slate-700 dark:text-slate-300 truncate block">${escapeHTML((s.Categories || '').replace(/\|/g, ', '))}</span></div>
             </div>
 
             <div>
@@ -2028,7 +2063,7 @@
                 <h4 class="text-xs font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider">
                   <span>📋 Catalog Varieties &amp; Valuation Selection</span>
                 </h4>
-                <button onclick="toggleWholeGroupSaved('${s.groupId}')" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
+                <button type="button" id="modalToggleGroupBtn" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
                   Toggle Entire Issue
                 </button>
               </div>
@@ -2049,6 +2084,7 @@
                       ${s.varieties.map(v => {
                         const isMuh = isVarietySaved(v.internalId, 'muh');
                         const isFu = isVarietySaved(v.internalId, 'fu');
+                        const safeVid = escapeHTML(v.internalId);
                         return `
                           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                             <td class="p-2.5 font-mono text-xs text-slate-400 font-bold whitespace-nowrap">${escapeHTML(v.ID)}</td>
@@ -2057,12 +2093,12 @@
                               <span class="font-bold text-slate-900 dark:text-white block">${escapeHTML(v.Subject)}</span>
                             </td>
                             <td class="p-2.5 text-right whitespace-nowrap">
-                              <button onclick="toggleVarietySaved('${v.internalId}', 'muh', event)" class="px-2 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isMuh ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-slate-300 dark:border-slate-700'}">
+                              <button type="button" data-var-id="${safeVid}" data-var-kind="muh" class="js-modal-toggle-variety px-2 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isMuh ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-slate-300 dark:border-slate-700'}">
                                 ${isMuh ? '✓ ' : ''}${escapeHTML(v.Mint_Unhinged_Price)}
                               </button>
                             </td>
                             <td class="p-2.5 text-right whitespace-nowrap">
-                              <button onclick="toggleVarietySaved('${v.internalId}', 'fu', event)" class="px-2 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isFu ? 'bg-purple-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-950 border border-slate-300 dark:border-slate-700'}">
+                              <button type="button" data-var-id="${safeVid}" data-var-kind="fu" class="js-modal-toggle-variety px-2 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isFu ? 'bg-purple-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-950 border border-slate-300 dark:border-slate-700'}">
                                 ${isFu ? '✓ ' : ''}${escapeHTML(v.Fine_Used_Price)}
                               </button>
                             </td>
@@ -2076,14 +2112,27 @@
             </div>
 
             <div class="flex items-center justify-between pt-1">
-              <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location)}&year=${s.Year}" class="text-xs font-extrabold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1">
+              <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location || '')}&year=${encodeURIComponent(s.Year || '')}" class="text-xs font-extrabold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1">
                 <span>🗺️ Locate this stamp series on the 2D Map ↗</span>
               </a>
-              ${s.Source_Page ? `<a href="${s.Source_Page}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">StampsNZ Page ↗</a>` : '<span></span>'}
+              ${s.Source_Page && /^https?:\/\//i.test(String(s.Source_Page).trim())
+                ? `<a href="${escapeHTML(s.Source_Page)}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">StampsNZ Page ↗</a>`
+                : '<span></span>'}
             </div>
           </div>
         </div>
       `;
+
+      const enlargeHandler = () => openEnlargeModal(s.Image_URL || 'placeholder.png', s.Title, idx);
+      const modalImg = document.getElementById('modalStampImg');
+      const modalEnlargeBtn = document.getElementById('modalEnlargeBtn');
+      if (modalImg) modalImg.addEventListener('click', enlargeHandler);
+      if (modalEnlargeBtn) modalEnlargeBtn.addEventListener('click', enlargeHandler);
+      const toggleGroupBtn = document.getElementById('modalToggleGroupBtn');
+      if (toggleGroupBtn) toggleGroupBtn.addEventListener('click', () => toggleWholeGroupSaved(s.groupId));
+      document.querySelectorAll('#modalContent .js-modal-toggle-variety').forEach((btn) => {
+        btn.addEventListener('click', (event) => toggleVarietySaved(btn.getAttribute('data-var-id'), btn.getAttribute('data-var-kind'), event));
+      });
 
       document.getElementById('detailModal').classList.remove('hidden');
     }
@@ -2102,11 +2151,16 @@
     function openEnlargeModal(imgUrl, title, groupIndex = 0) {
       activeEnlargeGroupIndex = groupIndex;
       currentZoom = 1;
-      document.getElementById('enlargeModalTitle').innerText = title || 'High-Resolution Stamp View';
-      document.getElementById('enlargeModalBody').innerHTML = `
-        <img src="${imgUrl}" alt="${title}" class="max-h-full max-w-full object-contain rounded-2xl drop-shadow-2xl zoomable-image"/>
-      `;
-      document.getElementById('zoomLevelLabel').innerText = '100%';
+      const safeTitle = title == null ? '' : String(title);
+      document.getElementById('enlargeModalTitle').textContent = safeTitle || 'High-Resolution Stamp View';
+      const body = document.getElementById('enlargeModalBody');
+      body.textContent = '';
+      const img = document.createElement('img');
+      img.src = safeMediaUrl(imgUrl, 'placeholder.png');
+      img.alt = safeTitle;
+      img.className = 'max-h-full max-w-full object-contain rounded-2xl drop-shadow-2xl zoomable-image';
+      body.appendChild(img);
+      document.getElementById('zoomLevelLabel').textContent = '100%';
       document.getElementById('enlargeModal').classList.remove('hidden');
     }
 

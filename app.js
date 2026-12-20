@@ -573,6 +573,26 @@ function escapeHTML(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
+/** Block javascript:/data: abuse when sheet fields are placed in src/href/iframe. */
+function safeMediaUrl(url, fallback) {
+  const fb = fallback == null ? '' : fallback;
+  if (url == null || url === '') return fb;
+  const raw = String(url).trim();
+  if (!raw || /^javascript:/i.test(raw) || /^vbscript:/i.test(raw)) return fb;
+  if (raw.startsWith('data:image/')) return raw;
+  if (raw.startsWith('./') || raw.startsWith('/') || raw.startsWith('media/') || raw.startsWith('../')) return raw;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return fb;
+}
+
+function safeExternalHref(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^www\./i.test(raw)) return `https://${raw}`;
+  return '';
+}
+
 function unescapeHTML(str) {
   if (!str) return '';
   return String(str).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;/g, "'");
@@ -940,12 +960,18 @@ function parseTitleAndDetails(rawText) {
 
 function formatDocLink(url) {
   if (!url) return '';
-  if (window.formatDocUrl) return window.formatDocUrl(url);
+  if (window.formatDocUrl) {
+    const formatted = window.formatDocUrl(url);
+    return safeMediaUrl(formatted, safeExternalHref(formatted));
+  }
   if (window.resolveOfflineMedia) {
     const local = window.resolveOfflineMedia(url);
     if (local && (local.startsWith('./media/') || local.startsWith('media/'))) return local;
   }
-  return url.startsWith('http') ? url : `https://${url}`;
+  const raw = String(url).trim();
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  if (raw.startsWith('media/') || raw.startsWith('./media/')) return raw;
+  return safeExternalHref(raw.startsWith('http') ? raw : `https://${raw}`);
 }
 
 function googleItemSearch(title, category, details) {
@@ -2594,8 +2620,26 @@ function openEnlargeModal(url, isInteractive) {
   const modal = document.getElementById('enlargeModal');
   const body = document.getElementById('enlargeModalBody');
   if (!modal || !body) return;
-  if (isInteractive) body.innerHTML = `<iframe src="${url}" class="w-full h-full border-0 bg-white rounded-2xl shadow-2xl" title="Full Scale View"></iframe>`;
-  else body.innerHTML = `<img src="${formatGoogleLh3Url(url, 's1000')}" class="max-w-full max-h-full object-contain rounded-2xl shadow-2xl" alt="Full Scale Image" />`;
+  body.textContent = '';
+  const safeUrl = safeMediaUrl(formatGoogleLh3Url(url, 's1000') || url, '');
+  if (!safeUrl) {
+    modal.classList.add('hidden');
+    return;
+  }
+  if (isInteractive && /^https?:\/\//i.test(safeUrl)) {
+    const frame = document.createElement('iframe');
+    frame.src = safeUrl;
+    frame.className = 'w-full h-full border-0 bg-white rounded-2xl shadow-2xl';
+    frame.title = 'Full Scale View';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');
+    body.appendChild(frame);
+  } else {
+    const img = document.createElement('img');
+    img.src = safeUrl;
+    img.className = 'max-w-full max-h-full object-contain rounded-2xl shadow-2xl';
+    img.alt = 'Full Scale Image';
+    body.appendChild(img);
+  }
   modal.classList.remove('hidden'); document.body.classList.add('overflow-hidden');
 }
 
