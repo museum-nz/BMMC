@@ -4,7 +4,7 @@
   const DATA = window.GEN_DATA;
   if (!DATA) {
     document.body.innerHTML =
-      "<p style='padding:2rem'>Missing js/data.js. Run <code>python build/build_site.py</code>.</p>";
+      "<p style='padding:2rem'>Family data not loaded. Offline: ensure <code>js/data.js</code> exists. Online: open via <code>unlock.js</code> (password gate) with <code>js/data.enc.json</code> published — never publish plaintext <code>data.js</code>.</p>";
     return;
   }
 
@@ -794,8 +794,8 @@
       "media/ancestry/ethnic-makeup-mib-ehb.png";
 
     const couplePhoto = {
-      "baird-dun": "https://lh3.googleusercontent.com/d/1W9eEhOwS8xhOoYVKx8JWQjn6VJEouOc3",
-      "spicer-starling": "https://lh3.googleusercontent.com/d/1AvgXRVsJr2x2U1WVi1QqxduXHbvDst52",
+      "baird-dun": "media/portraits/thumbs/baird-ian-and-kathi.jpg",
+      "spicer-starling": "media/portraits/thumbs/spicer-j-m-wedding-enhanced.jpg",
     };
 
     const couples = (DATA.meta.gateways || [])
@@ -865,7 +865,7 @@
             </div>
           </a>
           <a class="home-explore-card" href="portraits.html">
-            <img src="https://lh3.googleusercontent.com/d/1IMzIvXp4XLOecjk_10emS1OsblNe8osG" alt="" loading="lazy" />
+            <img src="media/portraits/baird-collage.jpg" alt="" loading="lazy" />
             <div>
               <strong>Portraits</strong>
               <span>${portraitCount} portraits · marriage charts</span>
