@@ -1355,14 +1355,37 @@
       else if (currentViewMode === 'gallery') renderGalleryView();
     }
 
+    function escapeHTML(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function safeMediaUrl(url, fallback) {
+      const fb = fallback == null ? '' : fallback;
+      if (url == null || url === '') return fb;
+      const raw = String(url).trim();
+      if (!raw || /^javascript:/i.test(raw) || /^vbscript:/i.test(raw)) return fb;
+      if (raw.startsWith('data:image/') || raw.startsWith('blob:')) return raw;
+      if (raw.startsWith('./') || raw.startsWith('../') || raw.startsWith('/') || raw.startsWith('media/')) return raw;
+      if (/^https?:\/\//i.test(raw)) return raw;
+      return fb;
+    }
+
     function formatImageUrl(url, size = 's200') {
       if (!url) return '';
       let clean = String(url).trim();
       if (!clean) return '';
+      if (/^javascript:/i.test(clean) || /^vbscript:/i.test(clean)) return '';
 
-      if (clean.startsWith('data:') || clean.startsWith('blob:') || clean.startsWith('./') || clean.startsWith('../')) {
+      if (clean.startsWith('data:image/') || clean.startsWith('blob:') || clean.startsWith('./') || clean.startsWith('../')) {
         return clean;
       }
+      if (clean.startsWith('data:')) return '';
 
       const driveMatch = clean.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
       if (driveMatch && driveMatch[1]) {
@@ -1376,7 +1399,7 @@
         return `${clean}${sep}${size}`;
       }
 
-      return clean;
+      return safeMediaUrl(clean, '');
     }
 
     function resolveMediaUrl(url, size = 's200') {
@@ -1428,7 +1451,9 @@
       const target = document.getElementById('enlargedImageTarget');
       const capEl = document.getElementById('enlargedImageCaption');
       if (!modal || !target) return;
-      target.src = formatImageUrl(src, 's1000');
+      const safeSrc = safeMediaUrl(formatImageUrl(src, 's1000') || src, '');
+      if (!safeSrc) return;
+      target.src = safeSrc;
       if (capEl) capEl.textContent = caption || 'High-Resolution Specimen View';
       modal.classList.remove('hidden');
     };
@@ -1480,31 +1505,35 @@
       const fallbackFront = getFallbackSvg(icon, `${item.Denomination || 'Item'} (Front)`, isBanknote);
       const fallbackRear = getFallbackSvg(icon, `${item.Denomination || 'Item'} (Rear)`, isBanknote);
 
-      const displayFront = rawFront ? resolveMediaUrl(rawFront, isBanknote ? 's800' : 's400') : fallbackFront;
-      const displayRear = rawRear ? resolveMediaUrl(rawRear, isBanknote ? 's800' : 's400') : fallbackRear;
+      const displayFront = escapeHTML(rawFront ? resolveMediaUrl(rawFront, isBanknote ? 's800' : 's400') : fallbackFront);
+      const displayRear = escapeHTML(rawRear ? resolveMediaUrl(rawRear, isBanknote ? 's800' : 's400') : fallbackRear);
+      const safeFallbackFront = escapeHTML(fallbackFront);
+      const safeFallbackRear = escapeHTML(fallbackRear);
 
-      const safeDenom = item.Denomination || item.ID || 'Currency Item';
-      const safeEq = item.Decimal_Equivalent ? `<span class="bg-slate-900/80 text-amber-300 dark:bg-slate-800/90 dark:text-amber-400 font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30">${item.Decimal_Equivalent}</span>` : '';
+      const safeDenom = escapeHTML(item.Denomination || item.ID || 'Currency Item');
+      const safeUid = escapeHTML(item._uid || '');
+      const safeBoxId = escapeHTML(boxId);
+      const safeEq = item.Decimal_Equivalent ? `<span class="bg-slate-900/80 text-amber-300 dark:bg-slate-800/90 dark:text-amber-400 font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30">${escapeHTML(item.Decimal_Equivalent)}</span>` : '';
 
       const userEntry = userCollectorData[item._uid] || {};
       const isOwned = Boolean(userEntry.owned);
       const isWishlist = Boolean(userEntry.wishlist);
 
       return `
-        <div class="bg-white dark:bg-slate-900 border ${isOwned ? 'border-emerald-500 ring-2 ring-emerald-500/20' : isWishlist ? 'border-pink-500 ring-2 ring-pink-500/20' : 'border-slate-200 dark:border-slate-800'} rounded-3xl overflow-hidden shadow-sm hover:shadow-xl hover:border-amber-500/50 transition-all flex flex-col justify-between group cursor-pointer relative" onclick="openDetailModal('${item._uid}')">
+        <div class="js-currency-card bg-white dark:bg-slate-900 border ${isOwned ? 'border-emerald-500 ring-2 ring-emerald-500/20' : isWishlist ? 'border-pink-500 ring-2 ring-pink-500/20' : 'border-slate-200 dark:border-slate-800'} rounded-3xl overflow-hidden shadow-sm hover:shadow-xl hover:border-amber-500/50 transition-all flex flex-col justify-between group cursor-pointer relative" data-uid="${safeUid}">
           <div>
-            <div id="${boxId}" data-side="0" class="${isBanknote ? 'h-52 sm:h-56 p-2 sm:p-3' : 'h-44 p-2'} bg-white dark:bg-slate-950 relative overflow-hidden flex items-center justify-center border-b border-slate-200 dark:border-slate-800 select-none">
-              <img src="${displayFront}" alt="${safeDenom} Front" class="img-obverse img-zoom-cursor w-full h-full object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300" loading="lazy" referrerpolicy="no-referrer" onclick="enlargeImage('${displayFront}', '${safeDenom} — Front (Obverse)', event)" onerror="this.onerror=null;this.src='${fallbackFront}';" />
+            <div id="${safeBoxId}" data-side="0" class="${isBanknote ? 'h-52 sm:h-56 p-2 sm:p-3' : 'h-44 p-2'} bg-white dark:bg-slate-950 relative overflow-hidden flex items-center justify-center border-b border-slate-200 dark:border-slate-800 select-none">
+              <img src="${displayFront}" alt="${safeDenom} Front" data-enlarge-src="${displayFront}" data-enlarge-title="${safeDenom} — Front (Obverse)" class="img-obverse img-zoom-cursor js-currency-enlarge w-full h-full object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${safeFallbackFront}';" />
               ${hasRear ? `
-              <img src="${displayRear}" alt="${safeDenom} Rear" class="img-reverse img-zoom-cursor w-full h-full object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300 hidden" loading="lazy" referrerpolicy="no-referrer" onclick="enlargeImage('${displayRear}', '${safeDenom} — Rear (Reverse)', event)" onerror="this.onerror=null;this.src='${fallbackRear}';" />
-              ` : ''}
+              <img src="${displayRear}" alt="${safeDenom} Rear" data-enlarge-src="${displayRear}" data-enlarge-title="${safeDenom} — Rear (Reverse)" class="img-reverse img-zoom-cursor js-currency-enlarge w-full h-full object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300 hidden" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${safeFallbackRear}';" />
+` : ''}
               
-              <span class="absolute top-2.5 left-2.5 coin-badge ${badgeClass} shadow-md">${(item.Composition || item.Category || 'Issued').split('(')[0].trim()}</span>
+              <span class="absolute top-2.5 left-2.5 coin-badge ${badgeClass} shadow-md">${escapeHTML((item.Composition || item.Category || 'Issued').split('(')[0].trim())}</span>
               <span class="absolute top-2.5 right-2.5">${safeEq}</span>
 
               ${hasRear ? `
-              <button type="button" onclick="toggleItemSide('${boxId}', event)" title="Previous Side" class="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-100/90 dark:bg-slate-800/90 hover:bg-amber-500 hover:text-white text-slate-700 dark:text-white text-xs font-black flex items-center justify-center backdrop-blur-md transition shadow border border-slate-200 dark:border-slate-700 z-10 cursor-pointer">‹</button>
-              <button type="button" onclick="toggleItemSide('${boxId}', event)" title="Next Side" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-100/90 dark:bg-slate-800/90 hover:bg-amber-500 hover:text-white text-slate-700 dark:text-white text-xs font-black flex items-center justify-center backdrop-blur-md transition shadow border border-slate-200 dark:border-slate-700 z-10 cursor-pointer">›</button>
+              <button type="button" data-box-id="${safeBoxId}" class="js-currency-flip absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-100/90 dark:bg-slate-800/90 hover:bg-amber-500 hover:text-white text-slate-700 dark:text-white text-xs font-black flex items-center justify-center backdrop-blur-md transition shadow border border-slate-200 dark:border-slate-700 z-10 cursor-pointer" title="Previous Side">‹</button>
+              <button type="button" data-box-id="${safeBoxId}" class="js-currency-flip absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-100/90 dark:bg-slate-800/90 hover:bg-amber-500 hover:text-white text-slate-700 dark:text-white text-xs font-black flex items-center justify-center backdrop-blur-md transition shadow border border-slate-200 dark:border-slate-700 z-10 cursor-pointer" title="Next Side">›</button>
               <div class="absolute bottom-2 inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
                 <span class="side-label text-[9px] font-bold uppercase tracking-wider bg-slate-900/80 text-slate-200 dark:bg-slate-900/90 dark:text-slate-300 px-2 py-0.5 rounded-full border border-slate-700/60 shadow">Front (Obverse)</span>
                 <div class="flex items-center gap-1">
@@ -1526,24 +1555,24 @@
                 </h4>
                 
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="toggleOwnedItem('${item._uid}', event)" title="In Collection" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition shadow-sm ${isOwned ? 'bg-emerald-500 text-white font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-emerald-500'}">✓</button>
-                  <button type="button" onclick="toggleWishlistItem('${item._uid}', event)" title="Wishlist" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition shadow-sm ${isWishlist ? 'bg-pink-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-pink-500'}">★</button>
+                  <button type="button" class="js-currency-owned w-7 h-7 rounded-lg flex items-center justify-center text-xs transition shadow-sm ${isOwned ? 'bg-emerald-500 text-white font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-emerald-500'}" title="In Collection">✓</button>
+                  <button type="button" class="js-currency-wish w-7 h-7 rounded-lg flex items-center justify-center text-xs transition shadow-sm ${isWishlist ? 'bg-pink-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-pink-500'}" title="Wishlist">★</button>
                 </div>
               </div>
 
               <p class="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed font-normal">
-                <strong>Description:</strong> ${item.Reverse_Description || item.Obverse_Description || item.Historical_Notes || 'New Zealand Currency Specimen'}
+                <strong>Description:</strong> ${escapeHTML(item.Reverse_Description || item.Obverse_Description || item.Historical_Notes || 'New Zealand Currency Specimen')}
               </p>
               
               <div class="grid grid-cols-2 gap-1 text-[10px] bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-slate-600 dark:text-slate-300">
-                <div><span class="text-slate-400 font-bold block">Dimensions</span>${item.Dimensions_mm || item.Diameter_mm || '--'} mm</div>
-                <div><span class="text-slate-400 font-bold block">Years Issued</span>${item.Years_Issued || '--'}</div>
+                <div><span class="text-slate-400 font-bold block">Dimensions</span>${escapeHTML(item.Dimensions_mm || item.Diameter_mm || '--')} mm</div>
+                <div><span class="text-slate-400 font-bold block">Years Issued</span>${escapeHTML(item.Years_Issued || '--')}</div>
               </div>
             </div>
           </div>
 
           <div class="p-4 pt-0">
-            <button class="w-full py-1.5 bg-slate-100 dark:bg-slate-800 group-hover:bg-amber-500 group-hover:text-slate-950 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black transition text-center cursor-pointer">
+            <button type="button" class="w-full py-1.5 bg-slate-100 dark:bg-slate-800 group-hover:bg-amber-500 group-hover:text-slate-950 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black transition text-center cursor-pointer">
               View Specifications →
             </button>
           </div>
@@ -1551,19 +1580,49 @@
       `;
     }
 
+    function bindCurrencyCardEvents(root) {
+      if (!root) return;
+      root.querySelectorAll('.js-currency-card').forEach((card) => {
+        if (card.dataset.bound === '1') return;
+        card.dataset.bound = '1';
+        const uid = card.getAttribute('data-uid');
+        card.addEventListener('click', () => openDetailModal(uid));
+        card.querySelectorAll('.js-currency-enlarge').forEach((img) => {
+          img.addEventListener('click', (e) => {
+            window.enlargeImage(img.getAttribute('data-enlarge-src'), img.getAttribute('data-enlarge-title'), e);
+          });
+        });
+        card.querySelectorAll('.js-currency-flip').forEach((btn) => {
+          btn.addEventListener('click', (e) => toggleItemSide(btn.getAttribute('data-box-id'), e));
+        });
+        card.querySelectorAll('.js-currency-owned').forEach((btn) => {
+          btn.addEventListener('click', (e) => toggleOwnedItem(uid, e));
+        });
+        card.querySelectorAll('.js-currency-wish').forEach((btn) => {
+          btn.addEventListener('click', (e) => toggleWishlistItem(uid, e));
+        });
+      });
+    }
+
     function renderGalleryItemCard(item, side, imgUrl, isNote) {
-      const safeDenom = item.Denomination || item.ID || 'Specimen';
+      const safeDenom = escapeHTML(item.Denomination || item.ID || 'Specimen');
       const sideLabel = side === 'obverse' ? 'Front (Obverse)' : 'Rear (Reverse)';
       const icon = getIcon(item);
+      const safeUid = escapeHTML(item._uid || '');
 
-      const fallback = getFallbackSvg(icon, `${safeDenom} (${sideLabel})`, isNote);
-      const displayImg = imgUrl ? resolveMediaUrl(imgUrl, isNote ? 's600' : 's300') : fallback;
-      const fullImg = imgUrl ? resolveMediaUrl(imgUrl, 's1200') : fallback;
+      const fallback = getFallbackSvg(icon, `${item.Denomination || item.ID || 'Specimen'} (${sideLabel})`, isNote);
+      const displayImg = escapeHTML(imgUrl ? resolveMediaUrl(imgUrl, isNote ? 's600' : 's300') : fallback);
+      const fullImg = escapeHTML(imgUrl ? resolveMediaUrl(imgUrl, 's1200') : fallback);
+      const safeFallback = escapeHTML(fallback);
+      const yearBit = item.Years_Issued ? String(item.Years_Issued).split('–')[0].split('-')[0].trim() : '';
+      const desc = side === 'obverse'
+        ? (item.Obverse_Description || item.Category || '')
+        : (item.Reverse_Description || item.Category || '');
 
       return `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:border-amber-500 transition-all flex flex-col justify-between group">
+        <div class="js-currency-gallery-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:border-amber-500 transition-all flex flex-col justify-between group" data-uid="${safeUid}">
           <div class="${isNote ? 'h-40 sm:h-48' : 'h-32 sm:h-36'} bg-white dark:bg-slate-950 relative overflow-hidden flex items-center justify-center p-2 border-b border-slate-200 dark:border-slate-800">
-            <img src="${displayImg}" alt="${safeDenom} ${sideLabel}" class="img-zoom-cursor w-full h-full object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300" loading="lazy" referrerpolicy="no-referrer" onclick="enlargeImage('${fullImg}', '${safeDenom} — ${sideLabel}', event)" onerror="this.onerror=null;this.src='${fallback}';" />
+            <img src="${displayImg}" alt="${safeDenom} ${sideLabel}" data-enlarge-src="${fullImg}" data-enlarge-title="${safeDenom} — ${sideLabel}" class="img-zoom-cursor js-currency-enlarge w-full h-full object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${safeFallback}';" />
             <span class="absolute bottom-1.5 left-1.5 text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-slate-900/80 text-white dark:bg-slate-800/90 dark:text-slate-300 backdrop-blur-sm">
               ${side === 'obverse' ? 'Front' : 'Back'}
             </span>
@@ -1575,18 +1634,18 @@
                 <span class="text-xs font-black text-slate-900 dark:text-white truncate block group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
                   ${safeDenom}
                 </span>
-                <span class="text-[10px] text-slate-400 shrink-0 font-mono">${item.Years_Issued ? item.Years_Issued.split('–')[0].split('-')[0].trim() : ''}</span>
+                <span class="text-[10px] text-slate-400 shrink-0 font-mono">${escapeHTML(yearBit)}</span>
               </div>
               <p class="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                ${side === 'obverse' ? (item.Obverse_Description || item.Category || '') : (item.Reverse_Description || item.Category || '')}
+                ${escapeHTML(desc)}
               </p>
             </div>
 
             <div class="pt-1 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
-              <button onclick="openDetailModal('${item._uid}')" class="text-[10px] font-black text-amber-600 dark:text-amber-400 hover:underline cursor-pointer">
+              <button type="button" class="js-gallery-details text-[10px] font-black text-amber-600 dark:text-amber-400 hover:underline cursor-pointer">
                 Details →
               </button>
-              <button onclick="enlargeImage('${fullImg}', '${safeDenom} — ${sideLabel}', event)" class="text-[10px] font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer" title="Zoom full image">
+              <button type="button" data-enlarge-src="${fullImg}" data-enlarge-title="${safeDenom} — ${sideLabel}" class="js-currency-enlarge text-[10px] font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer" title="Zoom full image">
                 🔍 Zoom
               </button>
             </div>
@@ -1595,11 +1654,29 @@
       `;
     }
 
-                    function isValidImageUrl(url) {
+    function bindCurrencyGalleryEvents(root) {
+      if (!root) return;
+      root.querySelectorAll('.js-currency-gallery-card').forEach((card) => {
+        if (card.dataset.bound === '1') return;
+        card.dataset.bound = '1';
+        const uid = card.getAttribute('data-uid');
+        card.querySelectorAll('.js-gallery-details').forEach((btn) => {
+          btn.addEventListener('click', () => openDetailModal(uid));
+        });
+        card.querySelectorAll('.js-currency-enlarge').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            window.enlargeImage(el.getAttribute('data-enlarge-src'), el.getAttribute('data-enlarge-title'), e);
+          });
+        });
+      });
+    }
+
+    function isValidImageUrl(url) {
       if (!url) return false;
       const s = String(url).trim().toLowerCase();
       if (s.length < 8) return false;
       if (['n/a', 'none', 'null', 'undefined', 'no image', '-', 'no'].includes(s)) return false;
+      if (s.startsWith('javascript:') || s.startsWith('vbscript:')) return false;
       return s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:image') || s.startsWith('./') || s.startsWith('../');
     }
 
@@ -1762,8 +1839,14 @@
       const coinsSection = document.getElementById('galleryCoinsSection');
       const notesSection = document.getElementById('galleryNotesSection');
 
-      if (coinsGrid) coinsGrid.innerHTML = coinCardsHtml.join('');
-      if (notesGrid) notesGrid.innerHTML = noteCardsHtml.join('');
+      if (coinsGrid) {
+        coinsGrid.innerHTML = coinCardsHtml.join('');
+        bindCurrencyGalleryEvents(coinsGrid);
+      }
+      if (notesGrid) {
+        notesGrid.innerHTML = noteCardsHtml.join('');
+        bindCurrencyGalleryEvents(notesGrid);
+      }
 
       if (coinsSection) coinsSection.style.display = coinCardsHtml.length > 0 ? 'block' : 'none';
       if (notesSection) notesSection.style.display = noteCardsHtml.length > 0 ? 'block' : 'none';
@@ -2024,7 +2107,9 @@
 
       const setGrid = (id, items, isNote) => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = items.map(c => renderCard(c, isNote)).join('') || '<div class="col-span-full py-4 text-xs text-slate-400">No items match filter.</div>';
+        if (!el) return;
+        el.innerHTML = items.map(c => renderCard(c, isNote)).join('') || '<div class="col-span-full py-4 text-xs text-slate-400">No items match filter.</div>';
+        bindCurrencyCardEvents(el);
       };
 
       setGrid('preDecimalCoinGrid', groups['pre-decimal-coins'], false);
@@ -2076,22 +2161,24 @@
         const fallbackFront = getFallbackSvg(itemIcon, `${item.Denomination || 'Item'} (Front)`, isBanknote);
         const fallbackRear = getFallbackSvg(itemIcon, `${item.Denomination || 'Item'} (Rear)`, isBanknote);
 
-        const frontImg = rawFront ? resolveMediaUrl(rawFront, 's1200') : fallbackFront;
-        const rearImg = rawRear ? resolveMediaUrl(rawRear, 's1200') : fallbackRear;
-        const safeDenom = item.Denomination || item.ID || 'Item';
+        const frontImg = escapeHTML(rawFront ? resolveMediaUrl(rawFront, 's1200') : fallbackFront);
+        const rearImg = escapeHTML(rawRear ? resolveMediaUrl(rawRear, 's1200') : fallbackRear);
+        const safeFallbackFront = escapeHTML(fallbackFront);
+        const safeFallbackRear = escapeHTML(fallbackRear);
+        const safeDenom = escapeHTML(item.Denomination || item.ID || 'Item');
 
         content.innerHTML = `
           ${hasRear ? `
           <div class="grid grid-cols-1 ${isBanknote ? 'gap-5' : 'sm:grid-cols-2 gap-4'}">
             <div class="${isBanknote ? 'w-full h-64 sm:h-80 md:h-96 p-3 sm:p-4' : 'h-52 sm:h-60 p-3'} bg-white dark:bg-slate-950 rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-200 dark:border-slate-800 shadow-inner group relative">
               <div class="w-full flex-1 flex items-center justify-center overflow-hidden">
-                <img src="${frontImg}" alt="${safeDenom} Front" class="img-zoom-cursor w-full h-full object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" onclick="enlargeImage('${frontImg}', '${safeDenom} — Front (Obverse)', event)" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${fallbackFront}';" />
+                <img src="${frontImg}" alt="${safeDenom} Front" data-enlarge-src="${frontImg}" data-enlarge-title="${safeDenom} — Front (Obverse)" class="img-zoom-cursor js-currency-enlarge w-full h-full object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${safeFallbackFront}';" />
               </div>
               <span class="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase mt-2 shrink-0">Front (Obverse) • 🔍 Click to enlarge</span>
             </div>
             <div class="${isBanknote ? 'w-full h-64 sm:h-80 md:h-96 p-3 sm:p-4' : 'h-52 sm:h-60 p-3'} bg-white dark:bg-slate-950 rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-200 dark:border-slate-800 shadow-inner group relative">
               <div class="w-full flex-1 flex items-center justify-center overflow-hidden">
-                <img src="${rearImg}" alt="${safeDenom} Rear" class="img-zoom-cursor w-full h-full object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" onclick="enlargeImage('${rearImg}', '${safeDenom} — Rear (Reverse)', event)" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${fallbackRear}';" />
+                <img src="${rearImg}" alt="${safeDenom} Rear" data-enlarge-src="${rearImg}" data-enlarge-title="${safeDenom} — Rear (Reverse)" class="img-zoom-cursor js-currency-enlarge w-full h-full object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${safeFallbackRear}';" />
               </div>
               <span class="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase mt-2 shrink-0">Rear (Reverse) • 🔍 Click to enlarge</span>
             </div>
@@ -2099,7 +2186,7 @@
           ` : `
           <div class="w-full ${isBanknote ? 'h-72 sm:h-96 md:h-[420px]' : 'h-64 sm:h-72'} bg-white dark:bg-slate-950 rounded-2xl overflow-hidden flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-slate-800 shadow-inner group relative">
             <div class="w-full flex-1 flex items-center justify-center overflow-hidden">
-              <img src="${frontImg}" alt="${safeDenom} Specimen" class="img-zoom-cursor w-full h-full object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" onclick="enlargeImage('${frontImg}', '${safeDenom} — Specimen View', event)" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${fallbackFront}';" />
+              <img src="${frontImg}" alt="${safeDenom} Specimen" data-enlarge-src="${frontImg}" data-enlarge-title="${safeDenom} — Specimen View" class="img-zoom-cursor js-currency-enlarge w-full h-full object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${safeFallbackFront}';" />
             </div>
             <span class="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase mt-2 shrink-0">Front Specimen View • 🔍 Click to enlarge</span>
           </div>
@@ -2109,18 +2196,23 @@
             ${item.Historical_Notes ? `
             <div class="p-4 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-200 dark:border-amber-900/60">
               <span class="font-extrabold text-amber-900 dark:text-amber-300 block mb-1 text-xs uppercase tracking-wider">Curator &amp; Historical Notes</span>
-              <p class="leading-relaxed whitespace-pre-line">${item.Historical_Notes}</p>
+              <p class="leading-relaxed whitespace-pre-line">${escapeHTML(item.Historical_Notes)}</p>
             </div>` : ''}
 
             <table class="w-full text-left text-xs border-collapse">
               <tbody>
-                <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 text-slate-400">Composition</td><td class="py-2 font-bold">${item.Composition || '--'}</td></tr>
-                <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 text-slate-400">Dimensions</td><td class="py-2 font-bold">${item.Dimensions_mm || item.Diameter_mm || '--'} mm / ${item.Mass_g || '--'} g</td></tr>
-                <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 text-slate-400">Years Issued</td><td class="py-2 font-bold">${item.Years_Issued || '--'}</td></tr>
+                <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 text-slate-400">Composition</td><td class="py-2 font-bold">${escapeHTML(item.Composition || '--')}</td></tr>
+                <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 text-slate-400">Dimensions</td><td class="py-2 font-bold">${escapeHTML(item.Dimensions_mm || item.Diameter_mm || '--')} mm / ${escapeHTML(item.Mass_g || '--')} g</td></tr>
+                <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 text-slate-400">Years Issued</td><td class="py-2 font-bold">${escapeHTML(item.Years_Issued || '--')}</td></tr>
               </tbody>
             </table>
           </div>
         `;
+        content.querySelectorAll('.js-currency-enlarge').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            window.enlargeImage(el.getAttribute('data-enlarge-src'), el.getAttribute('data-enlarge-title'), e);
+          });
+        });
       }
       if (modal) modal.classList.remove('hidden');
     }

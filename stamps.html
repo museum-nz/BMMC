@@ -1929,38 +1929,45 @@
           const tr = document.createElement('tr');
           tr.className = "hover:bg-slate-50 dark:hover:bg-slate-800/50 transition";
           
+          const safeVid = escapeHTML(v.internalId);
           tr.innerHTML = `
-            <td class="p-3 font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${s.Year || '—'}</td>
+            <td class="p-3 font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${escapeHTML(s.Year || '—')}</td>
             <td class="p-3 font-black text-amber-600 dark:text-amber-400 whitespace-nowrap">${escapeHTML(v.Denomination || s.Denomination || '—')}</td>
             <td class="p-3 font-bold text-slate-600 dark:text-slate-300 text-xs">${escapeHTML(v.Format_Type || s.Format_Type)}</td>
             <td class="p-3 font-bold text-slate-900 dark:text-white">
-              <span class="cursor-pointer hover:underline block" onclick="openModalByIndex(${itemIdx})">${escapeHTML(s.Title)}</span>
+              <span class="cursor-pointer hover:underline block js-table-open-modal">${escapeHTML(s.Title)}</span>
               <span class="text-[10px] text-slate-400 font-normal block">${escapeHTML(v.Subject)}</span>
             </td>
             <td class="p-3 font-mono text-xs text-slate-500 font-bold whitespace-nowrap">${escapeHTML(v.ID)}</td>
             <td class="p-3 text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">📍 ${escapeHTML(s.Location)}</td>
-            <td class="p-3 text-xs text-slate-500 dark:text-slate-400">${(s.Categories || '').replace(/\|/g, ', ')}</td>
+            <td class="p-3 text-xs text-slate-500 dark:text-slate-400">${escapeHTML((s.Categories || '').replace(/\|/g, ', '))}</td>
             
             <td class="p-3 text-right">
-              <button onclick="toggleVarietySaved('${v.internalId}', 'muh', event)" title="Toggle MUH for Valuation" class="px-2.5 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isMuh ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'}">
+              <button type="button" data-var-id="${safeVid}" data-var-kind="muh" class="js-table-toggle-variety px-2.5 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isMuh ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'}" title="Toggle MUH for Valuation">
                 ${isMuh ? '✓ ' : ''}${escapeHTML(v.Mint_Unhinged_Price)}
               </button>
             </td>
 
             <td class="p-3 text-right">
-              <button onclick="toggleVarietySaved('${v.internalId}', 'fu', event)" title="Toggle Fine Used for Valuation" class="px-2.5 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isFu ? 'bg-purple-600 text-white shadow' : 'bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-950 text-purple-700 dark:text-purple-300 border border-slate-300 dark:border-slate-700'}">
+              <button type="button" data-var-id="${safeVid}" data-var-kind="fu" class="js-table-toggle-variety px-2.5 py-1 rounded-lg text-xs font-black transition cursor-pointer ${isFu ? 'bg-purple-600 text-white shadow' : 'bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-950 text-purple-700 dark:text-purple-300 border border-slate-300 dark:border-slate-700'}" title="Toggle Fine Used for Valuation">
                 ${isFu ? '✓ ' : ''}${escapeHTML(v.Fine_Used_Price)}
               </button>
             </td>
 
             <td class="p-3 text-center">
-              <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location)}&year=${s.Year}" title="Locate on Map" class="text-xs hover:scale-125 transition inline-block">🗺️</a>
+              <a href="2Dmap_stamps.html?search=${encodeURIComponent(s.Location || '')}&year=${encodeURIComponent(s.Year || '')}" title="Locate on Map" class="text-xs hover:scale-125 transition inline-block">🗺️</a>
             </td>
 
             <td class="p-3 text-center">
-              <button onclick="openModalByIndex(${itemIdx})" class="text-xs bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">View</button>
+              <button type="button" class="js-table-open-modal text-xs bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">View</button>
             </td>
           `;
+          tr.querySelectorAll('.js-table-open-modal').forEach((el) => {
+            el.addEventListener('click', () => openModalByIndex(itemIdx));
+          });
+          tr.querySelectorAll('.js-table-toggle-variety').forEach((btn) => {
+            btn.addEventListener('click', (event) => toggleVarietySaved(btn.getAttribute('data-var-id'), btn.getAttribute('data-var-kind'), event));
+          });
           frag.appendChild(tr);
         });
       });
@@ -1979,22 +1986,31 @@
         const isGrpSaved = isGroupSaved(s);
         const item = document.createElement('div');
         item.className = "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-2 flex flex-col items-center justify-between aspect-square shadow hover:shadow-lg hover:scale-105 transition cursor-pointer relative group overflow-hidden";
-        item.onclick = () => openEnlargeModal(s.Image_URL || 'placeholder.png', s.Title, itemIdx);
-        
+        item.addEventListener('click', () => openEnlargeModal(s.Image_URL || 'placeholder.png', s.Title, itemIdx));
+        const safeImg = escapeHTML(safeMediaUrl(s.Image_URL, 'placeholder.png'));
+        const safeTitle = escapeHTML(s.Title);
+        const safeGroupId = escapeHTML(s.groupId || '');
         item.innerHTML = `
           <div class="w-full flex items-center justify-between z-10">
-            <span class="bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-sm">${s.Year || 'NZ'}</span>
+            <span class="bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-sm">${escapeHTML(s.Year || 'NZ')}</span>
             <div class="flex items-center gap-1">
-              ${s.Denomination ? `<span class="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">${s.Denomination}</span>` : ''}
-              <button onclick="toggleWholeGroupSaved('${s.groupId}', event)" aria-label="Save Favorite" class="p-0.5 text-xs hover:scale-125 transition cursor-pointer">${isGrpSaved ? '💎' : '🤍'}</button>
+              ${s.Denomination ? `<span class="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">${escapeHTML(s.Denomination)}</span>` : ''}
+              <button type="button" data-group-id="${safeGroupId}" class="js-photo-toggle-group p-0.5 text-xs hover:scale-125 transition cursor-pointer" aria-label="Save Favorite">${isGrpSaved ? '💎' : '🤍'}</button>
             </div>
           </div>
-          <img src="${s.Image_URL || 'placeholder.png'}" loading="lazy" alt="${s.Title}" class="max-h-24 max-w-full object-contain drop-shadow my-auto" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📮</text></svg>'"/>
+          <img src="${safeImg}" loading="lazy" alt="${safeTitle}" class="max-h-24 max-w-full object-contain drop-shadow my-auto" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📮</text></svg>'"/>
           <div class="w-full text-center">
-            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate block">${s.Title}</span>
+            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate block">${safeTitle}</span>
           </div>
           <span class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition">🔍 Enlarge</span>
         `;
+        const groupBtn = item.querySelector('.js-photo-toggle-group');
+        if (groupBtn) {
+          groupBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            toggleWholeGroupSaved(s.groupId, event);
+          });
+        }
         frag.appendChild(item);
       });
       pGrid.appendChild(frag);
@@ -2240,22 +2256,22 @@
 
       if (currentEraFilter !== 'ALL') {
         hasFilters = true;
-        box.innerHTML += `<span class="px-2 py-0.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 rounded-md text-[11px] font-bold flex items-center gap-1">${currentEraFilter} <button onclick="setEraFilter('ALL')" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
+        box.innerHTML += `<span class="px-2 py-0.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 rounded-md text-[11px] font-bold flex items-center gap-1">${escapeHTML(currentEraFilter)} <button type="button" onclick="setEraFilter('ALL')" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
       }
 
       if (currentLocationFilter !== 'ALL') {
         hasFilters = true;
-        box.innerHTML += `<span class="px-2 py-0.5 bg-sky-100 dark:bg-sky-950 text-sky-900 dark:text-sky-200 rounded-md text-[11px] font-bold flex items-center gap-1">📍 ${currentLocationFilter} <button onclick="resetLocationFilter()" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
+        box.innerHTML += `<span class="px-2 py-0.5 bg-sky-100 dark:bg-sky-950 text-sky-900 dark:text-sky-200 rounded-md text-[11px] font-bold flex items-center gap-1">📍 ${escapeHTML(currentLocationFilter)} <button type="button" onclick="resetLocationFilter()" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
       }
 
       if (currentFormatFilter !== 'ALL') {
         hasFilters = true;
-        box.innerHTML += `<span class="px-2 py-0.5 bg-purple-100 dark:bg-purple-950 text-purple-900 dark:text-purple-200 rounded-md text-[11px] font-bold flex items-center gap-1">📦 ${currentFormatFilter} <button onclick="resetFormatFilter()" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
+        box.innerHTML += `<span class="px-2 py-0.5 bg-purple-100 dark:bg-purple-950 text-purple-900 dark:text-purple-200 rounded-md text-[11px] font-bold flex items-center gap-1">📦 ${escapeHTML(currentFormatFilter)} <button type="button" onclick="resetFormatFilter()" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
       }
 
       activeCategories.forEach(c => {
         hasFilters = true;
-        box.innerHTML += `<span class="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 rounded-md text-[11px] font-bold flex items-center gap-1">${c} <button onclick="toggleCategoryFilter('${c}')" class="hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
+        box.innerHTML += `<span class="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 rounded-md text-[11px] font-bold flex items-center gap-1">${escapeHTML(c)} <button type="button" data-cat="${escapeHTML(c)}" class="js-chip-cat hover:text-rose-600 font-black cursor-pointer">✕</button></span>`;
       });
 
       if (showingSavedOnly) {
@@ -2266,6 +2282,9 @@
       if (!hasFilters) {
         box.innerHTML = `<span class="text-[11px] text-slate-400 italic">No filters active</span>`;
       }
+      box.querySelectorAll('.js-chip-cat').forEach((btn) => {
+        btn.addEventListener('click', () => toggleCategoryFilter(btn.getAttribute('data-cat')));
+      });
     }
 
     function clearAllFilters() {

@@ -2438,19 +2438,19 @@
             </div>
 
             <div class="saved-track-actions">
-              <button class="btn-saved-action" onclick="window.zoomToTrack('${uid}');" title="Zoom to trail on map">
+              <button type="button" class="btn-saved-action" data-mtb-action="zoom" data-uid="${escapeHTML(uid)}" title="Zoom to trail on map">
                 <span>🔍 Zoom</span>
               </button>
-              <button class="btn-saved-action" onclick="window.openTrackElevationProfile('${uid}');" title="View Elevation Profile">
+              <button type="button" class="btn-saved-action" data-mtb-action="elev" data-uid="${escapeHTML(uid)}" title="View Elevation Profile">
                 <span>📈 Elev</span>
               </button>
-              <button class="btn-saved-action" onclick="window.downloadTrackGPX('${uid}');" title="Download GPX file">
+              <button type="button" class="btn-saved-action" data-mtb-action="gpx" data-uid="${escapeHTML(uid)}" title="Download GPX file">
                 <span>📥 GPX</span>
               </button>
-              <button class="btn-saved-action" onclick="window.downloadTrackGeoJSON('${uid}');" title="Download GeoJSON">
+              <button type="button" class="btn-saved-action" data-mtb-action="geojson" data-uid="${escapeHTML(uid)}" title="Download GeoJSON">
                 <span>📄 GeoJSON</span>
               </button>
-              <button class="btn-saved-action" style="margin-left:auto; color:#e11d48;" onclick="window.toggleSaveTrack('${uid}', event);" title="Remove from favorites">
+              <button type="button" class="btn-saved-action" style="margin-left:auto; color:#e11d48;" data-mtb-action="save" data-uid="${escapeHTML(uid)}" title="Remove from favorites">
                 <span>✕</span>
               </button>
             </div>
@@ -2459,6 +2459,8 @@
       });
 
       container.innerHTML = html;
+      container.dataset.mtbBound = '';
+      bindMtbActionRoot(container);
     }
 
     // =========================================================================
@@ -2494,10 +2496,41 @@
     }
 
     function escapeHTML(str) {
-      if (!str) return '';
+      if (str === null || str === undefined) return '';
       return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
       }[m]));
+    }
+
+    function safeHref(url) {
+      if (window.BMMCMap && typeof BMMCMap.safeHref === 'function') {
+        return BMMCMap.safeHref(url, '');
+      }
+      const raw = String(url || '').trim();
+      if (!raw || /^javascript:/i.test(raw) || /^vbscript:/i.test(raw) || raw.startsWith('data:')) return '';
+      if (/^https?:\/\//i.test(raw)) return raw;
+      if (/^www\./i.test(raw)) return 'https://' + raw;
+      return '';
+    }
+
+    /** Wire trail popup / saved-list buttons without putting uids into onclick= strings. */
+    function bindMtbActionRoot(root) {
+      if (!root || root.dataset.mtbBound === '1') return;
+      root.dataset.mtbBound = '1';
+      root.querySelectorAll('[data-mtb-action]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const action = btn.getAttribute('data-mtb-action');
+          const uid = btn.getAttribute('data-uid') || '';
+          const leafletId = btn.getAttribute('data-leaflet-id');
+          if (action === 'save') window.toggleSaveTrack(uid, e);
+          else if (action === 'elev') window.openTrackElevationProfile(uid);
+          else if (action === 'gpx') window.downloadTrackGPX(uid);
+          else if (action === 'geojson') window.downloadTrackGeoJSON(uid);
+          else if (action === 'zoom') window.zoomToTrack(uid);
+          else if (action === 'remove') window.removeImportedTrack(leafletId, uid);
+        });
+      });
     }
 
     function sqr(x) { return x * x; }
@@ -3593,6 +3626,7 @@
         zoomControl: false
       });
       BMMCMap.fitPopupsToScreen(map);
+      map.on('popupopen', (e) => bindMtbActionRoot(e.popup && e.popup.getElement()));
 
       Object.entries(PANE_CONFIG).forEach(([key, cfg]) => {
         map.createPane(cfg.pane);
@@ -3642,6 +3676,7 @@
             autoPan: true,
             keepInView: true,
           });
+          layer.on('popupopen', (e) => bindMtbActionRoot(e.popup.getElement()));
           layer.on('click', (e) => {
             handleTrackSelection(feat, e.originalEvent, layer);
           });
@@ -3828,6 +3863,7 @@
               autoPan: true,
               keepInView: true,
             });
+            layer.on('popupopen', (e) => bindMtbActionRoot(e.popup.getElement()));
             layer.on('click', (e) => {
               handleTrackSelection(feat, e.originalEvent, layer);
             });
@@ -4506,14 +4542,14 @@
           </div>
 
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
-            <button class="btn-trail-action" onclick="window.toggleSaveTrack('${props.uid}', event);">
+            <button type="button" class="btn-trail-action" data-mtb-action="save" data-uid="${escapeHTML(props.uid)}">
               <span>${isSaved ? '❤️ Saved' : '🤍 Save Favorite'}</span>
             </button>
-            <button class="btn-trail-action btn-elevation" onclick="window.openTrackElevationProfile('${props.uid}');" title="Show Elevation Profile across full width">
+            <button type="button" class="btn-trail-action btn-elevation" data-mtb-action="elev" data-uid="${escapeHTML(props.uid)}" title="Show Elevation Profile across full width">
               <span>📈 Elevation</span>
             </button>
           </div>
-          <button class="btn-trail-action" style="margin-top:6px; color:#e11d48;" onclick="window.removeImportedTrack('${layer._leaflet_id}', '${props.uid}')">
+          <button type="button" class="btn-trail-action" style="margin-top:6px; color:#e11d48;" data-mtb-action="remove" data-uid="${escapeHTML(props.uid)}" data-leaflet-id="${escapeHTML(String(layer._leaflet_id))}">
             <span>🗑️</span> Remove Track
           </button>
         </div>
@@ -4596,22 +4632,22 @@
             ${p.comment ? `<div class="trail-comment-box">💬 ${escapeHTML(p.comment)}</div>` : ''}
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
-            <button class="btn-trail-action" onclick="window.toggleSaveTrack('${p.uid}', event);">
+            <button type="button" class="btn-trail-action" data-mtb-action="save" data-uid="${escapeHTML(p.uid)}">
               <span>${isSaved ? '❤️ Saved' : '🤍 Save Favorite'}</span>
             </button>
-            <button class="btn-trail-action btn-elevation" onclick="window.openTrackElevationProfile('${p.uid}');">
+            <button type="button" class="btn-trail-action btn-elevation" data-mtb-action="elev" data-uid="${escapeHTML(p.uid)}">
               <span>📈 Elevation</span>
             </button>
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:2px;">
-            <button class="btn-trail-action btn-download-gpx" onclick="window.downloadTrackGPX('${p.uid}');">
+            <button type="button" class="btn-trail-action btn-download-gpx" data-mtb-action="gpx" data-uid="${escapeHTML(p.uid)}">
               <span>📥 GPX</span>
             </button>
-            <button class="btn-trail-action btn-download-geoJSON" onclick="window.downloadTrackGeoJSON('${p.uid}');">
+            <button type="button" class="btn-trail-action btn-download-geoJSON" data-mtb-action="geojson" data-uid="${escapeHTML(p.uid)}">
               <span>📄 GeoJSON</span>
             </button>
           </div>
-          ${p.website ? `<a href="${p.website}" target="_blank" rel="noopener noreferrer" class="btn-trail-action btn-website" style="margin-top:6px;">🔗 Official Trail Info</a>` : ''}
+          ${safeHref(p.website) ? `<a href="${escapeHTML(safeHref(p.website))}" target="_blank" rel="noopener noreferrer" class="btn-trail-action btn-website" style="margin-top:6px;">🔗 Official Trail Info</a>` : ''}
         </div>
       `;
     }

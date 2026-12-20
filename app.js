@@ -1335,8 +1335,8 @@ function openCompareModal() {
 
               ${(ddoc || dweb) ? `
                 <div class="flex items-center gap-2 pt-1">
-                  ${ddoc ? `<a href="${formatDocLink(ddoc)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 underline">📄 Archival Document ↗</a>` : ''}
-                  ${dweb ? `<a href="${dweb}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline">🌐 Reference Web ↗</a>` : ''}
+                  ${ddoc ? `<a href="${escapeHTML(formatDocLink(unescapeHTML(ddoc)))}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 underline">📄 Archival Document ↗</a>` : ''}
+                  ${dweb && safeExternalHref(unescapeHTML(dweb)) ? `<a href="${escapeHTML(safeExternalHref(unescapeHTML(dweb)))}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline">🌐 Reference Web ↗</a>` : ''}
                 </div>
               ` : ''}
             </div>
@@ -1451,13 +1451,13 @@ function handleSearchInputSuggestions(val) {
   if (catMatches.size > 0 || eraMatches.size > 0 || locMatches.size > 0) {
     html += `<div class="flex flex-wrap gap-1 items-center">`;
     Array.from(catMatches).slice(0, 3).forEach(c => {
-      html += `<button onclick="applyAutoSuggestFilter('category', '${escapeHTML(c)}')" class="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 font-bold text-[10px] hover:bg-blue-100 cursor-pointer">Category: ${escapeHTML(c)}</button>`;
+      html += `<button type="button" data-suggest-kind="category" data-suggest-val="${escapeHTML(c)}" class="js-auto-suggest px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 font-bold text-[10px] hover:bg-blue-100 cursor-pointer">Category: ${escapeHTML(c)}</button>`;
     });
     Array.from(eraMatches).slice(0, 2).forEach(e => {
-      html += `<button onclick="applyAutoSuggestFilter('age', '${escapeHTML(e)}')" class="px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 font-bold text-[10px] hover:bg-purple-100 cursor-pointer">Era: ${escapeHTML(e)}</button>`;
+      html += `<button type="button" data-suggest-kind="age" data-suggest-val="${escapeHTML(e)}" class="js-auto-suggest px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 font-bold text-[10px] hover:bg-purple-100 cursor-pointer">Era: ${escapeHTML(e)}</button>`;
     });
     Array.from(locMatches).slice(0, 2).forEach(l => {
-      html += `<button onclick="applyAutoSuggestSearch('${escapeHTML(l)}')" class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] hover:bg-emerald-100 cursor-pointer">📍 ${escapeHTML(l)}</button>`;
+      html += `<button type="button" data-suggest-kind="search" data-suggest-val="${escapeHTML(l)}" class="js-auto-suggest px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] hover:bg-emerald-100 cursor-pointer">📍 ${escapeHTML(l)}</button>`;
     });
     html += `</div>`;
   }
@@ -1465,9 +1465,10 @@ function handleSearchInputSuggestions(val) {
   if (itemMatches.length > 0) {
     html += `<div class="border-t border-slate-100 dark:border-slate-800 pt-1.5 space-y-1">`;
     itemMatches.forEach(item => {
+      const safeImg = escapeHTML(safeMediaUrl(item.img, NO_IMAGE_SVG) || NO_IMAGE_SVG);
       html += `
-        <div onclick="window.openModalByOriginalIndex(${item.originalIndex}); hideSearchSuggestions();" class="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition">
-          <img src="${item.img || NO_IMAGE_SVG}" class="w-8 h-8 rounded-lg object-contain bg-slate-200 dark:bg-slate-950 p-0.5 flex-shrink-0" />
+        <div data-suggest-item-idx="${Number(item.originalIndex) || 0}" class="js-auto-suggest-item flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition">
+          <img src="${safeImg}" class="w-8 h-8 rounded-lg object-contain bg-slate-200 dark:bg-slate-950 p-0.5 flex-shrink-0" />
           <span class="font-bold text-slate-800 dark:text-slate-200 truncate">${escapeHTML(item.title)}</span>
         </div>
       `;
@@ -1477,6 +1478,20 @@ function handleSearchInputSuggestions(val) {
 
   html += `</div>`;
   box.innerHTML = html;
+  box.querySelectorAll('.js-auto-suggest').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.getAttribute('data-suggest-kind');
+      const val = btn.getAttribute('data-suggest-val') || '';
+      if (kind === 'search') applyAutoSuggestSearch(val);
+      else applyAutoSuggestFilter(kind, val);
+    });
+  });
+  box.querySelectorAll('.js-auto-suggest-item').forEach((el) => {
+    el.addEventListener('click', () => {
+      window.openModalByOriginalIndex(Number(el.getAttribute('data-suggest-item-idx')) || 0);
+      hideSearchSuggestions();
+    });
+  });
   box.classList.remove('hidden');
 }
 
@@ -2386,8 +2401,8 @@ function renderExhibitsGrid() {
           </span>
           <div class="flex gap-1.5" onclick="event.stopPropagation()">
             ${d3d ? `<button onclick="window.open3DLightbox('${encodeURIComponent(d3d)}', '${encodeURIComponent(displayTitle)}')" title="Open 3D & AR Lightbox" class="bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 hover:bg-purple-600 hover:text-white px-2.5 py-1 rounded-lg text-xs font-bold border border-purple-200 dark:border-purple-800 transition shadow-sm flex items-center gap-1 cursor-pointer"><span>📱</span> 3D / AR</button>` : ''}
-            ${ddoc ? `<a href="${formatDocLink(ddoc)}" target="_blank" rel="noopener noreferrer" title="Documentation" class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-800 hover:text-white px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-sm">Doc</a>` : ''}
-            ${dweb ? `<a href="${dweb}" target="_blank" rel="noopener noreferrer" title="Website" class="bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white px-2.5 py-1 rounded-lg text-xs font-bold border border-blue-200 dark:border-blue-800 transition shadow-sm">Web</a>` : ''}
+            ${ddoc ? `<a href="${escapeHTML(formatDocLink(unescapeHTML(ddoc)))}" target="_blank" rel="noopener noreferrer" title="Documentation" class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-800 hover:text-white px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-sm">Doc</a>` : ''}
+            ${dweb && safeExternalHref(unescapeHTML(dweb)) ? `<a href="${escapeHTML(safeExternalHref(unescapeHTML(dweb)))}" target="_blank" rel="noopener noreferrer" title="Website" class="bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white px-2.5 py-1 rounded-lg text-xs font-bold border border-blue-200 dark:border-blue-800 transition shadow-sm">Web</a>` : ''}
           </div>
         </div>
       </div>
@@ -3044,6 +3059,8 @@ function open3DLightbox(rawUrl, rawTitle) {
   let title = rawTitle || 'Interactive 3D Model';
   try { url = decodeURIComponent(rawUrl); } catch(e) {}
   try { title = decodeURIComponent(rawTitle); } catch(e) {}
+  url = safeMediaUrl(unescapeHTML(url), '');
+  if (!url) return;
 
   if (titleElem) titleElem.textContent = title;
   if (scaleText) scaleText.textContent = 'Calculating Dimensions...';
@@ -3342,8 +3359,8 @@ function openModal(row, originalIndex) {
 
             <div class="flex flex-wrap gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
               ${d3d ? `<button onclick="window.open3DLightbox('${encodeURIComponent(d3d)}', '${encodeURIComponent(displayTitle)}')" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white px-5 py-2.5 rounded-xl text-xs font-black shadow-lg shadow-purple-500/25 transition flex items-center gap-1.5 cursor-pointer"><span>📱 View in 3D / AR ↗</span></button>` : ''}
-              ${ddoc ? `<a href="${formatDocLink(ddoc)}" target="_blank" rel="noopener noreferrer" class="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-xs font-black shadow transition">Documentation ↗</a>` : ''}
-              ${dweb ? `<a href="${dweb}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-xs font-black shadow-lg shadow-blue-500/25 transition">Web Link ↗</a>` : ''}
+              ${ddoc ? `<a href="${escapeHTML(formatDocLink(unescapeHTML(ddoc)))}" target="_blank" rel="noopener noreferrer" class="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-xs font-black shadow transition">Documentation ↗</a>` : ''}
+              ${dweb && safeExternalHref(unescapeHTML(dweb)) ? `<a href="${escapeHTML(safeExternalHref(unescapeHTML(dweb)))}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-xs font-black shadow-lg shadow-blue-500/25 transition">Web Link ↗</a>` : ''}
             </div>
           </div>
 
