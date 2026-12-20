@@ -251,7 +251,7 @@
 
   /**
    * Load GEN_DATA without executing the decrypted blob as JavaScript.
-   * build_site.py emits: optional comment + `window.GEN_DATA = {…};`
+   * build_site / publish emit: optional comment + `window.GEN_DATA = {…};`
    */
   function applyDataPayload(sourceText) {
     const text = String(sourceText || "").trim();
@@ -290,7 +290,6 @@
     if (!window.GEN_DATA) throw new Error("Payload did not define GEN_DATA");
     if (persist) {
       try {
-        // Session restore only — still stealable by same-origin XSS; prefer short-lived tabs.
         sessionStorage.setItem(SESSION_KEY, await exportRawKey(key));
       } catch (_) {
         /* private mode */
@@ -329,9 +328,14 @@
   }
 
   (async function boot() {
+    // Never skip the gate because a plaintext js/data.js already ran.
+    // That file must not be published; if it is, discard it and still require decrypt.
     if (window.GEN_DATA) {
-      await loadNext();
-      return;
+      try {
+        delete window.GEN_DATA;
+      } catch (_) {
+        window.GEN_DATA = undefined;
+      }
     }
     if (await trySession()) return;
     if (!document.body) {

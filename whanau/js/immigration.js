@@ -4,7 +4,7 @@
   const DATA = window.GEN_DATA;
   if (!DATA) {
     document.body.innerHTML =
-      "<p style='padding:2rem'>Family data not loaded. Offline: ensure <code>js/data.js</code> exists. Online: use the password gate (<code>unlock.js</code> + <code>data.enc.json</code>).</p>";
+      "<p style='padding:2rem'>Missing js/data.js. Run <code>python build/build_site.py</code>.</p>";
     return;
   }
 
