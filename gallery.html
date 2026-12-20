@@ -578,12 +578,16 @@
     function sanitizeUrl(url) {
       if (!url) return '';
       const clean = String(url).trim();
-      if (clean.startsWith('./') || clean.startsWith('../') || clean.startsWith('media/') || clean.startsWith('data:image/') || clean.startsWith('index.html')) {
+      if (!clean || /^javascript:/i.test(clean) || /^vbscript:/i.test(clean)) return '';
+      if (clean.startsWith('data:image/')) return clean;
+      if (clean.startsWith('./') || clean.startsWith('../') || clean.startsWith('media/') || clean.startsWith('index.html') || clean.startsWith('/')) {
         return clean;
       }
       if (/^https?:\/\//i.test(clean)) return clean;
-      if (!clean.includes(':')) return `https://${clean}`;
-      return clean;
+      if (/^www\./i.test(clean)) return `https://${clean}`;
+      // Reject other schemes (javascript:, data:text, etc.)
+      if (clean.includes(':')) return '';
+      return `https://${clean}`;
     }
 
     function safeReplaceState(urlStr) {
@@ -1341,8 +1345,9 @@
         const safeCategory = escapeHTML(item.category);
         const safeDate = escapeHTML(item.date);
         const safeDetails = escapeHTML(item.details);
-        const safeThumbUrl = sanitizeUrl(item.thumbUrl) || NO_IMAGE_SVG;
-        const safeFullUrl = sanitizeUrl(item.fullUrl) || safeThumbUrl;
+        const safeThumbUrl = escapeHTML(sanitizeUrl(item.thumbUrl) || NO_IMAGE_SVG);
+        const safeFullUrl = escapeHTML(sanitizeUrl(item.fullUrl) || sanitizeUrl(item.thumbUrl) || NO_IMAGE_SVG);
+        const safeId = escapeHTML(item.id);
 
         card.innerHTML = `
           <div>
@@ -1354,11 +1359,11 @@
                 ${item.date ? `<span class="bg-amber-500/95 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full shadow border border-amber-300/40 truncate">📅 ${safeDate}</span>` : ''}
               </div>
 
-              <div class="absolute top-2.5 right-2.5 flex items-center gap-1 z-10" onclick="event.stopPropagation()">
-                <button data-fav-id="${item.id}" title="${isFav ? 'Remove from favorites' : 'Save to favorites'}" class="btn-card-fav w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur-md transition shadow-md hover:scale-110 flex items-center justify-center text-xs cursor-pointer">
+              <div class="absolute top-2.5 right-2.5 flex items-center gap-1 z-10 js-stop-prop">
+                <button data-fav-id="${safeId}" title="${isFav ? 'Remove from favorites' : 'Save to favorites'}" class="btn-card-fav w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur-md transition shadow-md hover:scale-110 flex items-center justify-center text-xs cursor-pointer">
                   ${isFav ? '❤️' : '🤍'}
                 </button>
-                ${item.details ? `<button data-gallery-speak-id="${item.id}" title="Listen to details" class="btn-card-speak w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 text-blue-600 dark:text-blue-400 backdrop-blur-md transition shadow-md hover:scale-110 flex items-center justify-center text-xs font-bold cursor-pointer">
+                ${item.details ? `<button data-gallery-speak-id="${safeId}" title="Listen to details" class="btn-card-speak w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 text-blue-600 dark:text-blue-400 backdrop-blur-md transition shadow-md hover:scale-110 flex items-center justify-center text-xs font-bold cursor-pointer">
                   🔊
                 </button>` : ''}
               </div>
@@ -1376,11 +1381,13 @@
             <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
               View Details ↗
             </span>
-            <a href="${safeFullUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Open full image in new tab" class="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+            <a href="${safeFullUrl}" target="_blank" rel="noopener noreferrer" class="js-full-scale text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
               Full Scale
             </a>
           </div>
         `;
+        card.querySelector('.js-stop-prop')?.addEventListener('click', (e) => e.stopPropagation());
+        card.querySelector('.js-full-scale')?.addEventListener('click', (e) => e.stopPropagation());
 
         card.querySelector('.btn-card-fav')?.addEventListener('click', (e) => toggleFavorite(item.id, e));
         card.querySelector('.btn-card-speak')?.addEventListener('click', (e) => speakPhotoDetails(item.id, e));

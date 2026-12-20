@@ -11,6 +11,37 @@
     }[m]));
   }
 
+  /** Allow http(s), relative media paths, and data:image — block javascript:/data:text abuse. */
+  function safeMediaUrl(url, fallback) {
+    const fb = fallback == null ? '' : fallback;
+    if (url == null || url === '') return fb;
+    const raw = String(url).trim();
+    if (!raw || /^javascript:/i.test(raw) || /^vbscript:/i.test(raw)) return fb;
+    if (raw.startsWith('data:image/')) return raw;
+    if (raw.startsWith('./') || raw.startsWith('/') || raw.startsWith('../') ||
+        raw.startsWith('media/') || raw.startsWith('index.html') || raw.startsWith('#')) {
+      return raw;
+    }
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return fb;
+  }
+
+  /** External / archival links for href — http(s) only (optional www. upgrade). */
+  function safeHref(url, fallback) {
+    const fb = fallback == null ? '' : fallback;
+    const raw = String(url || '').trim();
+    if (!raw || /^javascript:/i.test(raw) || /^vbscript:/i.test(raw) || raw.startsWith('data:')) return fb;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/^www\./i.test(raw)) return 'https://' + raw;
+    if (raw.startsWith('./') || raw.startsWith('/') || raw.startsWith('media/') || raw.startsWith('../')) return raw;
+    return fb;
+  }
+
+  /** Escape text and turn newlines into <br> for popup bodies (never raw HTML from sheets). */
+  function escapeMultiline(str) {
+    return escapeHTML(str).replace(/\r\n|\r|\n/g, '<br>');
+  }
+
   function parseYearNum(val) {
     if (!val) return NaN;
     const m = String(val).match(/-?\d{3,4}/);
@@ -670,7 +701,7 @@
       const lis = items.map(e => {
         const icon = WING_ICONS[e.w] || '📍';
         const yr = e.y != null ? ` (${e.y})` : '';
-        const href = e.u || '#';
+        const href = safeHref(e.u, '#') || '#';
         return `<li><a href="${escapeHTML(href)}" class="bmmc-related-link">${icon} ${escapeHTML(e.t || e.id)}${escapeHTML(yr)}</a></li>`;
       }).join('');
       return `<div class="bmmc-related-group"><div class="bmmc-related-label">${label}</div><ul>${lis}</ul></div>`;
@@ -747,6 +778,9 @@
 
   window.BMMCMap = {
     escapeHTML,
+    safeMediaUrl,
+    safeHref,
+    escapeMultiline,
     parseYearNum,
     parseCoord,
     getCol,

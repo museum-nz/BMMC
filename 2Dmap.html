@@ -593,7 +593,7 @@
   <script src="shared-map.js"></script>
 
   <script>
-    const { escapeHTML, parseYearNum, parseCoord } = BMMCMap;
+    const { escapeHTML, safeMediaUrl, parseYearNum, parseCoord } = BMMCMap;
 
     const CARTO_API_KEY = 'cb1_28sh_1_689e4b671faa6f5947798385';
 
@@ -638,7 +638,7 @@
             type: 'BMMC_OPEN_ITEM',
             exhibit: exhibitNum,
             title: title
-          }, '*');
+          }, window.location.origin);
           if (event) event.preventDefault();
           return;
         }
@@ -787,7 +787,7 @@
       records.forEach(item => {
         heatPoints.push([item.lat, item.lng, 0.9]);
 
-        const safeImgUrl = sanitizeUrl(item.imgUrl) || SVG_NO_IMG;
+        const safeImgUrl = escapeHTML(safeMediaUrl(sanitizeUrl(item.imgUrl) || item.imgUrl, SVG_NO_IMG) || SVG_NO_IMG);
         const safeTitle = escapeHTML(item.title);
         const safeLocation = escapeHTML(item.location);
         const safeYear = escapeHTML(item.year && item.year !== '0' ? item.year : 'Heritage');
@@ -805,8 +805,9 @@
           ? (safeYear ? `📍 ${safeLocation} &bull; ${safeYear}` : `📍 ${safeLocation}`)
           : (safeYear ? `📅 ${safeYear}` : '');
 
-        const exhibitNum = (item.index !== undefined && item.index !== null) ? item.index : 0;
-        const itemHref = `index.html#exhibit-${exhibitNum}`;
+        const exhibitNum = Number(item.index);
+        const safeExhibit = Number.isFinite(exhibitNum) ? exhibitNum : 0;
+        const itemHref = `index.html#exhibit-${safeExhibit}`;
 
         const popupHTML = `
           <div class="photo-card-large">
@@ -816,7 +817,7 @@
               <img src="${safeImgUrl}" loading="lazy" alt="${safeTitle || 'Photo'}" onerror="this.onerror=null; this.src='${SVG_NO_IMG}';"/>
             </div>
             <div class="card-footer">
-              <a href="${itemHref}" target="_top" class="view-item-btn" onclick="openItemInIndex(event, ${exhibitNum}, '${safeTitle.replace(/'/g, "\\'")}')">
+              <a href="${itemHref}" target="_top" class="view-item-btn">
                 <span>🔍</span> View Item Details ↗
               </a>
             </div>
@@ -825,6 +826,12 @@
 
         const marker = L.marker([item.lat, item.lng], { icon: photoIcon });
         marker.bindPopup(popupHTML, { autoPan: true, keepInView: true, autoClose: true });
+        marker.on('popupopen', (e) => {
+          const btn = e.popup.getElement()?.querySelector('.view-item-btn');
+          if (!btn || btn.dataset.bound === '1') return;
+          btn.dataset.bound = '1';
+          btn.addEventListener('click', (ev) => openItemInIndex(ev, safeExhibit, item.title || ''));
+        });
         markerList.push(marker);
 
         recordMarkerMap.set(item.index, marker);

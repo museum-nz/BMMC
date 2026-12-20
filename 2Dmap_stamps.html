@@ -636,7 +636,7 @@
   <script src="shared-map.js"></script>
 
   <script>
-    const { escapeHTML, parseYearNum } = BMMCMap;
+    const { escapeHTML, safeMediaUrl, parseYearNum } = BMMCMap;
 
     const REMOTE_STAMPS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRa2_IODuuz5_h6b15Vc-8zHDbAR-pIBO08bE-c3SZliZhm6h_CSU9LLuStjjlfN6CYm3qksR4klwgy/pub?gid=1362859267&single=true&output=csv';
     const LOCAL_CSV_CANDIDATES = [
@@ -738,9 +738,10 @@
     function formatMediaUrl(url) {
       if (!url) return SVG_NO_IMG;
       let clean = String(url).trim();
+      if (/^javascript:/i.test(clean) || /^vbscript:/i.test(clean)) return SVG_NO_IMG;
       if (window.resolveOfflineMedia) {
         const local = window.resolveOfflineMedia(clean);
-        if (local) return local;
+        if (local) return safeMediaUrl(local, SVG_NO_IMG) || SVG_NO_IMG;
       }
       
       // Preserve original aspect ratio from Google/CDN links by removing crop (-c) parameter
@@ -756,13 +757,17 @@
       if (clean.includes('dropbox.com')) {
         let dl = clean.replace('dl=0', 'raw=1').replace('dl=1', 'raw=1');
         if (!dl.includes('raw=1')) dl += (dl.includes('?') ? '&raw=1' : '?raw=1');
-        return dl;
+        return safeMediaUrl(dl, SVG_NO_IMG) || SVG_NO_IMG;
       }
 
-      if (clean.startsWith('http') || clean.startsWith('/') || clean.startsWith('./') || clean.startsWith('data:image/')) {
-        return clean;
+      if (clean.startsWith('https://') || clean.startsWith('http://') || clean.startsWith('/') || clean.startsWith('./') || clean.startsWith('data:image/')) {
+        return safeMediaUrl(clean, SVG_NO_IMG) || SVG_NO_IMG;
       }
-      return `./media/images/stamps/${clean}`;
+      // Relative stamp filenames only — no scheme characters
+      if (/^[A-Za-z0-9._\-/\s]+$/.test(clean)) {
+        return `./media/images/stamps/${clean.replace(/\s+/g, '_')}`;
+      }
+      return SVG_NO_IMG;
     }
 
     function pseudoRandomOffset(seedStr, scale = 0.08) {
@@ -782,10 +787,11 @@
       const markerList = [];
 
       records.forEach((item, idx) => {
-        const safeImg = formatMediaUrl(item.imgUrl);
+        const safeImg = escapeHTML(formatMediaUrl(item.imgUrl));
         const safeTitle = escapeHTML(item.title);
         const safeLocation = escapeHTML(item.location);
         const safeEra = escapeHTML(item.era || 'General Issue');
+        const safeYear = escapeHTML(item.year || '');
 
         const customIcon = L.divIcon({
           html: `<div class="single-stamp-wrapper"><img src="${safeImg}" loading="lazy" alt="${safeTitle}" onerror="this.onerror=null; this.src='${SVG_NO_IMG}';"/></div>`,
@@ -797,14 +803,14 @@
         const popupHTML = `
           <div class="stamp-card-large">
             <h3>${safeTitle}</h3>
-            <p class="meta-tag">📍 ${safeLocation} &bull; 📅 ${item.year} (${safeEra})</p>
+            <p class="meta-tag">📍 ${safeLocation} &bull; 📅 ${safeYear} (${safeEra})</p>
             <div class="img-container">
               <img src="${safeImg}" loading="lazy" alt="${safeTitle}" onerror="this.onerror=null; this.src='${SVG_NO_IMG}';"/>
             </div>
             ${item.details ? `<div class="desc-box">${escapeHTML(item.details)}</div>` : ''}
             <div class="card-footer">
               <div class="val-badge">${escapeHTML(item.denomination || 'NZ')}</div>
-              <a href="stamps.html?q=${encodeURIComponent(item.title)}" class="view-item-btn-stamp">
+              <a href="stamps.html?q=${encodeURIComponent(item.title || '')}" class="view-item-btn-stamp">
                 <span>🔍 View in Catalog ↗</span>
               </a>
             </div>

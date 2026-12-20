@@ -1807,11 +1807,12 @@
 
       marker.bindPopup(() => {
         const currentlySaved = savedStore.get().has(id);
+        const safeId = escapeHTML(id);
         return `
           <div class="history-card" style="width:270px; padding:12px 14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <span class="category-pill" style="font-size:9px;">${subLabel}</span>
-              <button type="button" class="btn-card-heart ${currentlySaved ? 'saved' : ''}" data-id="${id}" onclick="window.toggleSaveItem('${id}', event);" title="${currentlySaved ? 'Remove from Saved' : 'Save to Favorites'}">
+              <button type="button" class="btn-card-heart js-stn-save ${currentlySaved ? 'saved' : ''}" data-id="${safeId}" title="${currentlySaved ? 'Remove from Saved' : 'Save to Favorites'}">
                 <span class="heart-icon">${currentlySaved ? '❤️' : '🤍'}</span>
                 <span class="heart-label">${currentlySaved ? 'Saved' : 'Save'}</span>
               </button>
@@ -1833,6 +1834,12 @@
           </div>
         `;
       }, { maxWidth: 295 });
+      marker.on('popupopen', (e) => {
+        const btn = e.popup.getElement()?.querySelector('.js-stn-save');
+        if (!btn || btn.dataset.bound === '1') return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', (ev) => window.toggleSaveItem(id, ev));
+      });
 
       return marker;
     }

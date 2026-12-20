@@ -1152,7 +1152,7 @@
     const NZ_ZOOM = window.innerWidth < 768 ? 5 : 6;
     const CONSISTENT_EVENT_ZOOM = 14;
 
-    const { escapeHTML, parseYearNum, parseCoord, getCol } = BMMCMap;
+    const { escapeHTML, safeMediaUrl, safeHref, parseYearNum, parseCoord, getCol } = BMMCMap;
     const savedStore = BMMCMap.createSavedStore('bMMC_nz_history_saved_ids');
 
     let map;
@@ -1272,7 +1272,8 @@
       }
       if (it.wd && /^Q\d+$/.test(it.wd)) links.push([`https://www.wikidata.org/wiki/${it.wd}`, '🔗 Wikidata']);
       if (it.hnz && /^\d+$/.test(it.hnz)) links.push([`https://www.heritage.org.nz/list-details/${it.hnz}/`, '🏛️ Heritage NZ List #' + it.hnz]);
-      if (it.web && /^https?:\/\//i.test(it.web)) links.push([it.web, '🌐 Website']);
+      const webHref = safeHref(it.web);
+      if (webHref) links.push([webHref, '🌐 Website']);
 
       const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(name + ' New Zealand history')}`;
 
@@ -1802,9 +1803,11 @@
           const safeUid = escapeHTML(ev._uid || ev.id || '');
 
           const rawImg = (ev.image_url || '').trim();
-          const hasImageLink = rawImg.length > 0 && rawImg !== '#';
-          const safeThumbImg = hasImageLink ? escapeHTML(getThumbnailUrl(rawImg)) : '';
-          const safeFullImg = hasImageLink ? escapeHTML(typeof getFullImageUrl === 'function' ? getFullImageUrl(rawImg) : rawImg) : '';
+          const hasImageLink = rawImg.length > 0 && rawImg !== '#' && !!safeMediaUrl(rawImg);
+          const safeThumbImg = hasImageLink ? escapeHTML(safeMediaUrl(getThumbnailUrl(rawImg), '')) : '';
+          const safeFullImg = hasImageLink
+            ? escapeHTML(safeMediaUrl(typeof getFullImageUrl === 'function' ? getFullImageUrl(rawImg) : rawImg, ''))
+            : '';
 
           const catClass = getCategoryClass(ev.category);
           const catIcon = getCategoryIcon(ev.category);
@@ -1823,15 +1826,17 @@
           const iconAnchorY = totalIconHeight - (dotHeight / 2);
 
           const googleAiSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(ev.headline + ' ' + (ev.date || ev.year) + ' New Zealand')}`;
+          const sourceHref = escapeHTML(safeHref(ev.source_url));
 
           let markerImgSrc = '';
           if (hasImageLink) {
             if (typeof window.resolveOfflineMedia === 'function') {
-              markerImgSrc = window.resolveOfflineMedia(rawImg) || window.resolveOfflineMedia(ev.id) || '';
+              markerImgSrc = safeMediaUrl(window.resolveOfflineMedia(rawImg) || window.resolveOfflineMedia(ev.id) || '', '') || '';
             }
             if (!markerImgSrc) {
-              markerImgSrc = safeThumbImg;
+              markerImgSrc = safeMediaUrl(getThumbnailUrl(rawImg), '') || '';
             }
+            markerImgSrc = escapeHTML(markerImgSrc);
           }
 
           // Marker capsule + leader line stem + anchor point dot on track/ground
@@ -1898,7 +1903,7 @@
                     <span class="step-index-label">Item <strong>#${itemIndex + 1}</strong> of <strong>${totalCount}</strong></span>
                     <button type="button" class="btn-step-nav" onclick="window.stepHistory(1); event.stopPropagation();" ${isLast ? 'disabled' : ''} title="Next event (later)">▶</button>
                   </div>
-                  <button type="button" class="btn-card-heart ${isSaved ? 'saved' : ''}" data-id="${safeUid}" onclick="window.toggleSaveItem('${safeUid}', event);" title="${isSaved ? 'Remove from Saved' : 'Save to Favorites'}">
+                  <button type="button" class="btn-card-heart js-hist-save ${isSaved ? 'saved' : ''}" data-id="${safeUid}" title="${isSaved ? 'Remove from Saved' : 'Save to Favorites'}">
                     <span class="heart-icon">${isSaved ? '❤️' : '🤍'}</span>
                     <span class="heart-label">${isSaved ? 'Saved' : 'Save'}</span>
                   </button>
@@ -1914,8 +1919,8 @@
                   <a href="${googleAiSearchUrl}" target="_blank" rel="noopener noreferrer" class="btn-google-ai">
                     <span>✨</span> Ask Google AI Overview ↗
                   </a>
-                  ${ev.source_url && ev.source_url !== '#' ? `
-                    <a href="${ev.source_url}" target="_blank" rel="noopener noreferrer" class="btn-source-archive">
+                  ${sourceHref ? `
+                    <a href="${sourceHref}" target="_blank" rel="noopener noreferrer" class="btn-source-archive">
                       <span>📖</span> Reference Link ↗
                     </a>
                   ` : ''}
@@ -1928,8 +1933,13 @@
           ev._marker = marker;
           marker.bindPopup(popupHTML, { maxWidth: 390, autoPan: true, keepInView: true, closeOnClick: true });
 
-          marker.on('popupopen', () => {
+          marker.on('popupopen', (e) => {
             currentActiveIndex = ev._chronoIndex;
+            const saveBtn = e.popup.getElement()?.querySelector('.js-hist-save');
+            if (saveBtn && saveBtn.dataset.bound !== '1') {
+              saveBtn.dataset.bound = '1';
+              saveBtn.addEventListener('click', (evClick) => window.toggleSaveItem(ev._uid || ev.id, evClick));
+            }
           });
           if (window.BMMCMap && BMMCMap.mountRelatedOnPopup) {
             BMMCMap.mountRelatedOnPopup(marker, {

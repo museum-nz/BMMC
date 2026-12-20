@@ -636,6 +636,7 @@
     let openSeaMapLayer;
     let pioneerRoutesLayer;
 
+    const { escapeHTML, safeMediaUrl, safeHref, escapeMultiline } = BMMCMap;
     const savedStore = BMMCMap.createSavedStore('bMMC_maritime_saved_ids');
 
     function updateMaritimeSavedCount() {
@@ -1042,22 +1043,32 @@
         else if (site.type === 'port') { iconEmoji = '🚢'; themeClass = 'theme-port'; }
         else if (site.isColonization || site.type === 'colonization' || site.type.includes('coloniz')) { iconEmoji = '📜'; themeClass = 'theme-colonization'; }
 
-        const pinThumbHtml = site.img
-          ? `<img src="${site.img}" alt="${site.title}" class="w-6 h-6 rounded-full object-cover border border-white/50 shrink-0" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\'text-xs shrink-0\'>${iconEmoji}</span>';">`
+        const safeTitle = escapeHTML(site.title);
+        const safeYear = escapeHTML(site.year);
+        const safeType = escapeHTML(String(site.type || '').toUpperCase());
+        const safeId = escapeHTML(site.id);
+        const safeImg = escapeHTML(safeMediaUrl(site.img, ''));
+        const safeDesc = escapeMultiline(site.desc || '');
+        const safeDetails = site.detailsHtml ? escapeMultiline(site.detailsHtml) : '';
+        const safeTag = escapeHTML(site.tag || '');
+        const safeFatalities = escapeHTML(String(site.fatalities ?? ''));
+
+        const pinThumbHtml = safeImg
+          ? `<img src="${safeImg}" alt="${safeTitle}" class="w-6 h-6 rounded-full object-cover border border-white/50 shrink-0" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\'text-xs shrink-0\'>${iconEmoji}</span>';">`
           : `<span class="text-xs shrink-0">${iconEmoji}</span>`;
 
         const typeBadgeText = site.type === 'wreck' 
-          ? (site.subtype === 'fatal' ? `${site.fatalities} DEAD` : '0 DEAD')
+          ? (site.subtype === 'fatal' ? `${safeFatalities} DEAD` : '0 DEAD')
           : (site.isColonization || site.type === 'colonization') ? 'COLONIZATION'
-          : site.type.toUpperCase();
+          : safeType;
 
         const markerHtml = `
           <div class="maritime-marker ${themeClass}">
             <div class="marker-capsule">
               ${pinThumbHtml}
               <div class="flex flex-col text-left leading-none min-w-0 pr-0.5">
-                <span class="font-extrabold text-[10.5px] truncate max-w-[130px] leading-tight text-slate-900 dark:text-white">${site.title}</span>
-                <span class="text-[8.5px] font-bold opacity-85 leading-tight tracking-tight uppercase">${site.year} • ${typeBadgeText}${isSaved ? ' • ❤️' : ''}</span>
+                <span class="font-extrabold text-[10.5px] truncate max-w-[130px] leading-tight text-slate-900 dark:text-white">${safeTitle}</span>
+                <span class="text-[8.5px] font-bold opacity-85 leading-tight tracking-tight uppercase">${safeYear} • ${typeBadgeText}${isSaved ? ' • ❤️' : ''}</span>
               </div>
             </div>
             <div class="marker-stem"></div>
@@ -1073,9 +1084,9 @@
           popupAnchor: [0, -46]
         });
 
-        const imageMarkup = site.img ? `
+        const imageMarkup = safeImg ? `
           <div class="w-full mb-2.5 rounded-xl overflow-hidden bg-slate-950/10 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 relative group flex items-center justify-center">
-            <img src="${site.img}" alt="${site.title}" class="w-full h-auto object-contain block rounded-lg shadow-sm" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';">
+            <img src="${safeImg}" alt="${safeTitle}" class="w-full h-auto object-contain block rounded-lg shadow-sm" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';">
           </div>
         ` : '';
 
@@ -1086,22 +1097,25 @@
           : (site.isColonization || site.type === 'colonization') ? 'bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300'
           : 'bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300';
 
-        const searchUrl = site.sourceUrl || `https://www.google.com/search?q=${encodeURIComponent(site.title + ' New Zealand maritime history')}`;
+        const searchUrl = escapeHTML(
+          safeHref(site.sourceUrl) ||
+          `https://www.google.com/search?q=${encodeURIComponent((site.title || '') + ' New Zealand maritime history')}`
+        );
 
         const popupContent = `
           <div class="p-3.5 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 w-full max-w-sm space-y-2.5 max-h-[75vh] overflow-y-auto">
             ${imageMarkup}
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${badgeThemeClass}">
-                ${(site.isColonization || site.type === 'colonization') ? 'COLONIZATION' : site.type.toUpperCase()} • ${site.year}
+                ${(site.isColonization || site.type === 'colonization') ? 'COLONIZATION' : safeType} • ${safeYear}
               </span>
-              <span class="text-[10px] font-mono text-slate-400 font-bold">${site.lat.toFixed(2)}, ${site.lng.toFixed(2)}</span>
+              <span class="text-[10px] font-mono text-slate-400 font-bold">${Number(site.lat).toFixed(2)}, ${Number(site.lng).toFixed(2)}</span>
             </div>
 
-            <h4 class="text-sm font-black leading-snug">${site.title}</h4>
+            <h4 class="text-sm font-black leading-snug">${safeTitle}</h4>
             <div class="space-y-2 text-xs leading-relaxed font-normal">
-              <p class="site-desc text-slate-700 dark:text-slate-200 font-medium">${site.desc}</p>
-              ${site.detailsHtml ? `<div class="site-details text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-1.5 space-y-1">${site.detailsHtml}</div>` : ''}
+              <p class="site-desc text-slate-700 dark:text-slate-200 font-medium">${safeDesc}</p>
+              ${safeDetails ? `<div class="site-details text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-1.5 space-y-1">${safeDetails}</div>` : ''}
             </div>
 
             <div class="pt-2 flex items-center justify-between">
@@ -1112,20 +1126,34 @@
             
             <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <button onclick="openMaritimeModal('${site.id}')" class="text-xs font-black text-sky-600 dark:text-sky-400 hover:underline cursor-pointer">
+                <button type="button" class="js-maritime-dossier text-xs font-black text-sky-600 dark:text-sky-400 hover:underline cursor-pointer">
                   Full Dossier ↗
                 </button>
-                <button type="button" onclick="window.toggleSaveMaritime('${site.id}', event)" data-site-id="${site.id}" class="btn-save-maritime ${isSaved ? 'saved bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:text-rose-600'}" title="${isSaved ? 'Remove from Saved' : 'Save to Favorites'}">
+                <button type="button" data-site-id="${safeId}" class="js-maritime-save btn-save-maritime ${isSaved ? 'saved bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:text-rose-600'}" title="${isSaved ? 'Remove from Saved' : 'Save to Favorites'}">
                   <span>${isSaved ? '❤️' : '🤍'}</span> <span>${isSaved ? 'Saved' : 'Save'}</span>
                 </button>
               </div>
-              <span class="text-[10px] text-slate-400 font-bold">${site.tag}</span>
+              <span class="text-[10px] text-slate-400 font-bold">${safeTag}</span>
             </div>
           </div>
         `;
 
         const marker = L.marker([site.lat, site.lng], { icon: icon });
         marker.bindPopup(popupContent, { className: 'maritime-popup', maxWidth: 380 });
+        marker.on('popupopen', (e) => {
+          const root = e.popup.getElement();
+          if (!root) return;
+          const dossier = root.querySelector('.js-maritime-dossier');
+          if (dossier && dossier.dataset.bound !== '1') {
+            dossier.dataset.bound = '1';
+            dossier.addEventListener('click', () => openMaritimeModal(site.id));
+          }
+          const saveBtn = root.querySelector('.js-maritime-save');
+          if (saveBtn && saveBtn.dataset.bound !== '1') {
+            saveBtn.dataset.bound = '1';
+            saveBtn.addEventListener('click', (ev) => window.toggleSaveMaritime(site.id, ev));
+          }
+        });
         if (window.BMMCMap && BMMCMap.mountRelatedOnPopup) {
           const yrNum = BMMCMap.parseYearNum(site.year || site.date);
           BMMCMap.mountRelatedOnPopup(marker, {
@@ -1225,29 +1253,36 @@
       if (titleEl) titleEl.textContent = `${site.title} (${site.year})`;
 
       const isSaved = savedStore.get().has(site.id);
-      const searchUrl = site.sourceUrl || `https://www.google.com/search?q=${encodeURIComponent(site.title + ' New Zealand maritime history')}`;
+      const searchUrl = escapeHTML(
+        safeHref(site.sourceUrl) ||
+        `https://www.google.com/search?q=${encodeURIComponent((site.title || '') + ' New Zealand maritime history')}`
+      );
+      const safeTypeLabel = (site.isColonization || site.type === 'colonization')
+        ? 'COLONIZATION'
+        : escapeHTML(String(site.type || '').toUpperCase());
+      const safeId = escapeHTML(site.id);
 
       if (bodyEl) {
         bodyEl.innerHTML = `
           <div class="space-y-3">
             <div class="flex items-center justify-between text-xs font-bold text-slate-500 pb-2 border-b border-slate-200 dark:border-slate-800">
-              <span>Category: <strong>${(site.isColonization || site.type === 'colonization') ? 'COLONIZATION' : site.type.toUpperCase()}</strong></span>
-              <span>Coordinates: <strong>${site.lat.toFixed(4)}°S, ${site.lng.toFixed(4)}°E</strong></span>
+              <span>Category: <strong>${safeTypeLabel}</strong></span>
+              <span>Coordinates: <strong>${Number(site.lat).toFixed(4)}°S, ${Number(site.lng).toFixed(4)}°E</strong></span>
             </div>
 
             <div class="space-y-3 font-normal text-xs sm:text-sm">
-              <p class="font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">${site.desc}</p>
+              <p class="font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">${escapeMultiline(site.desc || '')}</p>
               <div class="leading-relaxed space-y-2 text-slate-600 dark:text-slate-300">
-                ${site.detailsHtml || ''}
+                ${site.detailsHtml ? escapeMultiline(site.detailsHtml) : ''}
               </div>
             </div>
 
             <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
               <div class="flex items-center gap-2">
-                <button onclick="closeMaritimeModal(); focusMapItem('${site.id}')" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl transition cursor-pointer">
+                <button type="button" id="maritimeModalCenterBtn" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl transition cursor-pointer">
                   Center on Map 🗺️
                 </button>
-                <button type="button" onclick="window.toggleSaveMaritime('${site.id}', event)" data-site-id="${site.id}" class="btn-save-maritime px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1 cursor-pointer ${isSaved ? 'saved bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:text-rose-600'}">
+                <button type="button" id="maritimeModalSaveBtn" data-site-id="${safeId}" class="btn-save-maritime px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1 cursor-pointer ${isSaved ? 'saved bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:text-rose-600'}">
                   <span>${isSaved ? '❤️' : '🤍'}</span> <span>${isSaved ? 'Saved' : 'Save'}</span>
                 </button>
               </div>
@@ -1257,6 +1292,13 @@
             </div>
           </div>
         `;
+        document.getElementById('maritimeModalCenterBtn')?.addEventListener('click', () => {
+          closeMaritimeModal();
+          focusMapItem(site.id);
+        });
+        document.getElementById('maritimeModalSaveBtn')?.addEventListener('click', (ev) => {
+          window.toggleSaveMaritime(site.id, ev);
+        });
       }
 
       if (modal) {
