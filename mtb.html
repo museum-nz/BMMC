@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://ajax.googleapis.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: blob:; worker-src 'self' blob:; form-action 'self'; upgrade-insecure-requests">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aotearoa NZ Mountain Bike &amp; Cycle Trails — BMMC</title>
 
@@ -32,7 +33,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚵</text></svg>">
 
   <!-- Leaflet CSS via CDN with Local Fallback -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" onerror="this.onerror=null;this.href='../vendor/leaflet/leaflet.css';" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.href='../vendor/leaflet/leaflet.css';" />
 
   <!-- Master Stylesheet & Offline Adapter -->
   <link rel="stylesheet" href="styles.css" onerror="this.onerror=null;">
@@ -1759,10 +1760,10 @@
   <script src="shared-nav.js" onerror="this.onerror=null;"></script>
 
   <!-- Leaflet CDN with Multi-CDN and Local Fallback -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script>
     if (!window.L) {
-      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"><\/script>');
     }
   </script>
   <script>
@@ -1771,13 +1772,13 @@
     }
   </script>
   <script src="../vendor/leaflet/protomaps-leaflet.js" onerror="this.onerror=null;"></script>
-  <script src="../vendor/leaflet/leaflet-heat.js" onerror="this.onerror=null;this.src='https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js'"></script>
+  <script src="../vendor/leaflet/leaflet-heat.js" onerror="this.onerror=null;this.removeAttribute('integrity');this.crossOrigin='anonymous';this.integrity='sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0';this.src='https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js'"></script>
   <script src="shared-map.js"></script>
   <script src="mtb-nav.js"></script>
   <!-- fflate: try local paths sync (Android www/vendor + desktop ../vendor), then CDN -->
   <script src="vendor/fflate/fflate.min.js"></script>
   <script>if (!window.fflate) { document.write('<script src="../vendor/fflate/fflate.min.js"><\/script>'); }</script>
-  <script>if (!window.fflate) { document.write('<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"><\/script>'); }</script>
+  <script>if (!window.fflate) { document.write('<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js" integrity="sha384-DT0Ls0mO7JmjTnT+oBuMhEJzYJO1zUqzuuMXNdnOmOQRIpN2BgSjvBV/j50NngIT" crossorigin="anonymous"><\/script>'); }</script>
 
   <script>
     // =========================================================================

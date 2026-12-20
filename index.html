@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://ajax.googleapis.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: blob:; worker-src 'self' blob:; form-action 'self'; upgrade-insecure-requests">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>BMMC Hub</title>
@@ -778,7 +779,7 @@
 
   <!-- Load Navigation Script (Dynamic Source of Truth) -->
   <script src="../vendor/fuse.min.js" onerror="this.onerror=null;this.src='vendor/fuse.min.js'"></script>
-  <script>if (typeof Fuse === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"><\/script>'); }</script>
+  <script>if (typeof Fuse === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js" integrity="sha384-PCSoOZTpbkikBEtd/+uV3WNdc676i9KUf01KOA8CnJotvlx8rRrETbDuwdjqTYvt" crossorigin="anonymous"><\/script>'); }</script>
   <script src="shared-nav.js"></script>
 
   <script>
