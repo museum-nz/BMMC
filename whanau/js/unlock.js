@@ -249,10 +249,23 @@
     return new TextDecoder().decode(plain);
   }
 
-  function runDataScript(sourceText) {
-    const s = document.createElement("script");
-    s.text = sourceText;
-    document.head.appendChild(s);
+  /**
+   * Load GEN_DATA without executing the decrypted blob as JavaScript.
+   * build_site.py emits: optional comment + `window.GEN_DATA = {…};`
+   */
+  function applyDataPayload(sourceText) {
+    const text = String(sourceText || "").trim();
+    let jsonText = text;
+    const assign = text.match(/^(?:\/\*[\s\S]*?\*\/\s*)?window\.GEN_DATA\s*=\s*([\s\S]*?);?\s*$/);
+    if (assign) jsonText = assign[1].trim();
+    if (!jsonText.startsWith("{") && !jsonText.startsWith("[")) {
+      throw new Error("Encrypted payload is not a GEN_DATA object");
+    }
+    const data = JSON.parse(jsonText);
+    if (!data || typeof data !== "object" || !Array.isArray(data.people)) {
+      throw new Error("Encrypted payload missing expected genealogy fields");
+    }
+    window.GEN_DATA = data;
   }
 
   function loadNext() {
@@ -273,10 +286,11 @@
 
   async function finish(key, payload, persist) {
     const text = await decryptPayload(key, payload);
-    runDataScript(text);
+    applyDataPayload(text);
     if (!window.GEN_DATA) throw new Error("Payload did not define GEN_DATA");
     if (persist) {
       try {
+        // Session restore only — still stealable by same-origin XSS; prefer short-lived tabs.
         sessionStorage.setItem(SESSION_KEY, await exportRawKey(key));
       } catch (_) {
         /* private mode */
